@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+{% get_current_language as LANG %}
+<html lang="{{ LANG }}" dir="{% if LANG_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Pramanix{% endblock %}{% if ORG %} · {{ ORG.org_name }}{% endif %}</title>
+  <script>(function(){var d=document.documentElement,t=null,p=null;try{t=localStorage.getItem("pmx-theme");p=localStorage.getItem("pmx-nav-pinned");}catch(e){}d.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(p==="1")d.classList.add("nav-pinned");})();</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/pramanix.css' %}">
+  {% if ORG.brand_color %}<style>:root{--brand: {{ ORG.brand_color }};}</style>{% endif %}
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}" hx-boost="false">
+  {% include "components/icons.html" %}
+  {% block body %}{% endblock %}
+  <div class="toasts" aria-live="polite"></div>
+  {% for m in messages %}<span hidden data-django-message="{{ m }}" data-level="{% if m.level_tag == 'error' %}error{% elif m.level_tag == 'warning' %}warning{% else %}success{% endif %}"></span>{% endfor %}
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

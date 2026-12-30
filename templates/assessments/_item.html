@@ -1,0 +1,50 @@
+{% load assess_ui %}{% with q=item.question %}
+<article class="q-item{% if item.validation_issues %} has-issues{% endif %}" id="item-{{ item.pk }}">
+  <div class="q-meta">
+    <span class="q-num">{{ item.sequence }}</span>
+    {% if q.type == "coding" %}<span class="badge badge-info">{% icon 'code' 12 %} {% translate "Coding" %}</span>
+    {% elif q.type == "mcq_multi" %}<span class="badge badge-neutral">{% translate "Multiple choice" %}</span>
+    {% elif q.type == "true_false" %}<span class="badge badge-neutral">{% translate "True / False" %}</span>
+    {% else %}<span class="badge badge-neutral">{% translate "Single choice" %}</span>{% endif %}
+    <span class="chip xs">{{ q.skill_name }}</span>
+    {% badge q.difficulty %}
+    {% if item.source == "bank" %}<span class="badge badge-info">{% icon 'layers' 12 %} {% translate "Bank" %}</span>{% elif item.source == "ai" %}<span class="badge badge-accent">{% icon 'sparkles' 12 %} {% translate "AI" %}</span>{% else %}<span class="badge badge-neutral">{% translate "Manual" %}</span>{% endif %}
+    {% if q.type == "coding" and q.coding %}{% badge q.coding.verification_status %}{% endif %}
+    <span class="grow"></span>
+    <span class="bold small">{{ item.points|floatformat:"-2" }} {% translate "pts" %}</span>
+  </div>
+  {% if q.type == "coding" %}
+    <h4 style="margin:0 0 6px">{{ q.title }}</h4>
+    <div class="q-body small muted">{{ q.text|truncatechars:320 }}</div>
+    {% if q.coding %}<div class="row xs subtle" style="margin-top:8px">{% icon 'clock' 14 %} {{ q.coding.time_limit_ms }} ms · {{ q.coding.memory_mb }} MB · {% for l in q.coding.allowed_languages %}{{ l }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+  {% else %}
+    <div class="q-body">{{ q.text }}</div>
+    <ul class="q-opts">
+      {% for o in q.options.all %}<li class="{% if o.is_correct %}is-correct{% endif %}"><span class="k">{{ forloop.counter0|letter }}</span><span class="grow">{{ o.text }}</span>{% if o.is_correct %}{% icon 'check-circle' 16 %}<span class="sr-only">{% translate "correct" %}</span>{% endif %}</li>{% endfor %}
+    </ul>
+    {% if q.explanation %}<div class="q-expl"><strong>{% translate "Why:" %}</strong> {{ q.explanation }}</div>{% endif %}
+  {% endif %}
+  {% if item.validation_issues %}
+  <div class="q-issues chips">{% for issue in item.validation_issues %}<span class="chip chip-partial xs">{% icon 'alert-triangle' 12 %} {{ issue }}</span>{% endfor %}</div>
+  {% endif %}
+  {% if not frozen %}
+  <div class="q-actions">
+    {% if q.type == "coding" %}
+      <a class="btn btn-soft btn-sm" href="{% url 'assessments:coding' a.pk item.pk %}">{% icon 'code' 14 %} {% translate "Review problem" %}</a>
+    {% else %}
+      <button class="btn btn-ghost btn-sm" hx-get="{% url 'assessments:item_edit' a.pk item.pk %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">{% icon 'edit' 14 %} {% translate "Edit" %}</button>
+    {% endif %}
+    <button class="btn btn-ghost btn-sm" hx-post="{% url 'assessments:item_regenerate' a.pk item.pk %}" hx-target="#paper" hx-swap="innerHTML"
+            hx-confirm="{% translate 'Replace this question with a fresh AI draft?' %}"><span class="spinner"></span><span class="btn-label-idle">{% icon 'refresh' 14 %}</span> {% translate "Regenerate" %}</button>
+    <button class="btn btn-ghost btn-sm" data-open-modal="bank-modal" hx-get="{% url 'assessments:bank_search' a.pk %}?mode=replace&item={{ item.pk }}" hx-target="#bank-modal-body">{% icon 'layers' 14 %} {% translate "Replace from bank" %}</button>
+    <span class="grow"></span>
+    <button class="btn btn-ghost btn-sm btn-icon" hx-post="{% url 'assessments:item_move' a.pk item.pk %}" hx-vals='{"direction":"up"}' hx-target="#paper" aria-label="{% translate 'Move up' %}" data-tip="{% translate 'Move up' %}">{% icon 'chevron-down' 14 'flip-up' %}</button>
+    <button class="btn btn-ghost btn-sm btn-icon" hx-post="{% url 'assessments:item_move' a.pk item.pk %}" hx-vals='{"direction":"down"}' hx-target="#paper" aria-label="{% translate 'Move down' %}" data-tip="{% translate 'Move down' %}">{% icon 'chevron-down' 14 %}</button>
+    <button class="btn btn-ghost btn-sm btn-icon" style="color:var(--danger)" hx-post="{% url 'assessments:item_delete' a.pk item.pk %}" hx-target="#paper"
+            hx-confirm="{% translate 'Remove this question from the paper?' %}" aria-label="{% translate 'Delete' %}" data-tip="{% translate 'Delete' %}">{% icon 'trash' 14 %}</button>
+  </div>
+  {% elif q.type == "coding" %}
+  <div class="q-actions"><a class="btn btn-ghost btn-sm" href="{% url 'assessments:coding' a.pk item.pk %}">{% icon 'eye' 14 %} {% translate "View problem" %}</a></div>
+  {% endif %}
+</article>
+{% endwith %}

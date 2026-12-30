@@ -1,0 +1,409 @@
+﻿Pramanix — Solution Architecture and Database Design v2
+Nov 25, 2026 · @Alok
+1. Decisions
+Pramanix is built as two separate applications with separate databases: a Product Admin application for PraAmit with its own Control DB, and the Tenant application used by client organisations and candidates. The Tenant application runs as a shared install (one PostgreSQL schema per client) and, when a contract requires it, as a dedicated install with its own database. This document replaces the .NET-based Developer Handbook design and the Database Design v1.2 layout; table contents from v1.2 are kept.
+Area
+ | Decision
+ | Backend language
+ | Python 3.12, Django 5.x. Each application is full stack: Django renders the pages and runs the logic in the same project, with no separate frontend or API project. Django REST Framework is used only for the JSON endpoints of the candidate test runner and the internal Admin-to-install API
+ | Applications
+ | Two separate Git repositories and Django projects: pramanix-admin (Product Admin) and pramanix-app (Tenant application). Separate code, pipelines, releases, servers and databases; they talk only through the versioned internal API (section 8)
+ | Product Admin database
+ | Control DB pmx_control, used only by the Product Admin application
+ | Tenant database (shared install)
+ | One PostgreSQL 16 database pmx_tenants with pgvector; a public schema for install-wide data and one schema per client via django-tenants
+ | Tenant database (dedicated install)
+ | Same application and images, its own database (for example pmx_acme) holding public plus that one client's schema
+ | Staff and HR UI
+ | Django templates with HTMX; no separate frontend project for staff screens
+ | Candidate test runner
+ | Small React and TypeScript bundle (fullscreen, webcam, screen share, timers, Monaco editor), served by the Tenant application
+ | Background work
+ | Celery with Redis; Django Channels for realtime pushes (coding results, pause and resume)
+ | Code execution
+ | Judge0 CE self-hosted on its own server; during development local Docker plus Sulu free submissions
+ | AI
+ | Azure OpenAI by default through a provider layer; client can bring its own provider
+ | Hosting
+ | IONOS VPS: Tenant application on the VPS L+, Product Admin on a small separate VPS, Judge0 on its own VPS
+ | Tenant isolation rule
+ | Client data never enters the Control DB. The Product Admin application talks to installs only through a signed internal API
+ | 2. System overview
+Two applications on separate servers with separate databases: the Product Admin manages tenants and catalog data in the Control DB, and the Tenant application serves clients and candidates from its own database, shared or dedicated.
+
+system overview · 2 applications, 3 databases, 2 external services
+Staff reach only the Product Admin; clients and candidates reach only the Tenant VPS, where Nginx routes each subdomain to the shared or a dedicated install. The dashed link is the only connection between the two sides. Redis, MinIO and Celery workers run beside each install and are left out of the picture.
+3. Product Admin application
+The Product Admin application is PraAmit's control room: it creates and manages client tenants across every install, holds plans, platform settings and the shared skill master, and monitors usage and releases. It replaces the CLI as the main tool; the CLI stays as a fallback that calls the same services.
+Users. PraAmit staff only, at admin.pramanix.ai, behind an IP allowlist, with password plus TOTP.
+Role
+ | Can do
+ | Platform owner
+ | Everything below, including plans, installs and admin users
+ | Operator
+ | Create, suspend and reactivate tenants; create first Org Admin; reset staff passwords; view usage and health
+ | Support
+ | Read tenant status and usage; request time-boxed support access to a tenant (approved by a platform owner, audited)
+ | Modules and screens.
+Module
+ | What it does
+ | Writes to
+ | Tenants
+ | List, create, suspend, reactivate, close; choose install (shared or dedicated); set plan and limits; create the first Org Admin and show the one-time password
+ | Control DB, then the install via the provisioning API
+ | Installs
+ | Register shared, dedicated and on-prem installs: base URL, version, API key, health; see last heartbeat and schema version per tenant
+ | Control DB
+ | Plans and limits
+ | Plans (seats, assessments per month, AI tokens, proctoring layers allowed); per-tenant overrides
+ | Control DB, synced to installs
+ | Platform settings
+ | Default LLM deployments, Judge0 URL and language map, email sender, proctoring default policy
+ | Control DB, synced to installs
+ | Skill master
+ | Approve or merge pending skill aliases reported by installs
+ | Control DB, synced to installs
+ | Prompt templates
+ | Versioned AI prompts with activation and rollback
+ | Control DB, synced to installs
+ | Usage and billing
+ | Monthly usage per tenant pushed by installs: assessments, candidates, AI tokens, storage
+ | Control DB
+ | Releases
+ | Which version and schema each install and tenant runs; failed migrations
+ | Control DB
+ | Audit
+ | Every admin action and every support access
+ | Control DB
+ | What it never does: read or store candidates, resumes, questions, answers, results or proctoring media. Those stay inside the tenant schema or database.
+4. Tenant application
+The Tenant application is the product clients use: Org Admins and HR on <slug>.pramanix.ai, candidates on app.pramanix.ai, public report links on verify.pramanix.ai. django-tenants picks the client schema from the subdomain on every request, so all tenant code is written as if there were one client.
+Roles inside an install. Org Admin and HR (per tenant schema), Candidate (install-wide identity in public), anonymous viewer of a shared report.
+Django apps and where their tables live. In django-tenants, shared apps create tables in public (one copy per install); tenant apps create tables in every client schema.
+Django app
+ | Type
+ | Purpose
+ | tenancy
+ | Shared
+ | Client and Domain models required by django-tenants, link to the Control DB tenant id, status
+ | candidates_global
+ | Shared
+ | Candidate identity, OTP, sessions, cross-tenant invitation index
+ | sharing
+ | Shared
+ | Public report snapshots and view counts
+ | catalog
+ | Shared
+ | Read-only copies synced from the Control DB: skill master, prompt templates, platform settings, plan limits
+ | control_link
+ | Shared
+ | Outbox to the Product Admin application (usage, heartbeat, pending aliases)
+ | accounts
+ | Tenant
+ | Org Admin and HR users, sessions, password resets
+ | org
+ | Tenant
+ | Organisation settings, branding, AI provider, proctoring defaults
+ | hiring
+ | Tenant
+ | Job descriptions, org candidates, skills, applications, match scores
+ | assessments
+ | Tenant
+ | Question bank (MCQ and coding), assessments, papers, proctoring profiles, invitations
+ | testing
+ | Tenant
+ | Attempts, answers, coding submissions, proctoring events, sessions, consents, results
+ | ai
+ | Tenant
+ | LLM call log, provider layer, generation and verification jobs
+ | audit
+ | Tenant
+ | Audit log of staff actions
+ | How a request finds its data. Subdomain acme.pramanix.ai → django-tenants middleware looks up the Domain row in public → sets the PostgreSQL search_path to acme, public → tenant models read the acme schema, shared models read public. Celery tasks carry the schema name and run inside schema_context('acme').
+Accounts. No self-signup. The first Org Admin of a tenant is created from the Product Admin application; Org Admins then add HR users inside the Tenant application. Candidates get access only through an invitation and sign in by email OTP.
+5. Deployment models
+Every client runs on one of three install types; the code and Docker images are identical, only the database and the server differ. The Product Admin application records which install each tenant lives on.
+Install type
+ | Database
+ | Clients
+ | When
+ | Shared
+ | pmx_tenants: public + one schema per client
+ | Many
+ | Default for every new client
+ | Dedicated
+ | Its own database, for example pmx_acme: public + one schema
+ | One
+ | Contract asks for a separate database; on the same Postgres server or a separate VPS
+ | On-prem or client cloud
+ | Client's own server and database
+ | One
+ | Client hosts it; connects to the Product Admin application for licence, sync and usage, or runs offline with manual sync
+ | Routing. Nginx on the tenant VPS sends each subdomain to the right install; anything not listed goes to the shared install.
+server { server_name acme.pramanix.ai;  location / { proxy_pass http://pramanix_acme_web:8000; } }server { server_name *.pramanix.ai;     location / { proxy_pass http://pramanix_shared_web:8000; } }server { server_name admin.pramanix.ai; return 444; }  # admin lives on its own VPS and DNS record
+Candidates on a dedicated install. Each install has its own candidate identity in its public schema. A candidate of a dedicated client signs in on that install's candidate link (for example acme.pramanix.ai/candidate), and their home lists only that client's assessments.
+Moving a client. Shared to dedicated: pg_dump --schema=acme from pmx_tenants, restore into pmx_acme, copy the client's storage bucket, update the Domain row and Nginx, mark the tenant's install in the Control DB. Planned downtime about 15 minutes.
+6. Database design: Control DB (pmx_control)
+The Control DB belongs only to the Product Admin application and holds tenants, installs, plans, shared catalog data, usage and audit; no client hiring data. Conventions for every database: snake_case, explicit db_table on every Django model so names match this document, uuid primary keys, timestamptz in UTC, created_at and updated_at on every table.
+Table
+ | Key columns
+ | Notes
+ | admin_users
+ | id, email (citext unique), name, role (platform_owner, operator, support), password_hash, totp_secret_enc, is_active, last_login_at
+ | PraAmit staff only
+ | admin_sessions
+ | id, admin_user_id, token_hash, ip, user_agent, expires_at, revoked_at
+ | 
+ | installs
+ | id, name, type (shared, dedicated, onprem), base_url, api_key_hash, app_version, schema_version, last_heartbeat_at, status (healthy, degraded, offline)
+ | One row per running Tenant application
+ | plans
+ | id, code, name, hr_seats, assessments_per_month, ai_tokens_per_month, coding_enabled, proctoring_layers_allowed (jsonb), price_inr, is_active
+ | 
+ | tenants
+ | id, slug (unique across all installs), name, install_id, schema_name, plan_id, status (provisioning, active, suspended, closed, failed), region, contract_ref, created_by, activated_at, closed_at
+ | The master list of clients
+ | tenant_domains
+ | id, tenant_id, domain (unique), is_primary
+ | acme.pramanix.ai, custom domains later
+ | tenant_limits_override
+ | tenant_id, hr_seats, assessments_per_month, ai_tokens_per_month
+ | Null = plan value
+ | tenant_contacts
+ | id, tenant_id, name, email, role (billing, technical, owner)
+ | Commercial contacts, not product users
+ | provisioning_jobs
+ | id, tenant_id, action (create, suspend, reactivate, close, move, create_org_admin), status (queued, running, done, failed), attempts, request (jsonb), response (jsonb), error, created_by, finished_at
+ | Every call made to an install
+ | platform_settings
+ | key (PK), value (jsonb), version, updated_by
+ | Default LLM deployments, Judge0 URL and language map, email sender, proctoring policy
+ | skills
+ | id, name (citext unique), category, is_active
+ | Master skill list
+ | skill_aliases
+ | id, skill_id (null while pending), alias (citext unique), status (approved, pending), first_seen_install_id, first_seen_at
+ | Pending aliases arrive from installs
+ | prompt_templates
+ | id, feature, version, system_prompt, user_template, json_schema (jsonb), model_tier (nano, gen), is_active, created_by
+ | Unique (feature, version)
+ | catalog_versions
+ | id, kind (skills, prompts, settings, plans), version, published_at
+ | Installs pull when their version is older
+ | usage_monthly
+ | tenant_id, month, assessments_sent, candidates_added, ai_tokens_in, ai_tokens_out, coding_submissions, storage_mb, reported_at
+ | PK (tenant_id, month); pushed by installs
+ | install_heartbeats
+ | id, install_id, app_version, schema_version, tenants_ok, tenants_failed, queue_depth, disk_used_pct, received_at
+ | Kept 30 days
+ | releases
+ | id, version, notes, released_at; release_targets: release_id, install_id, status, migrated_at, error
+ | Which install runs what
+ | support_access
+ | id, admin_user_id, tenant_id, reason, approved_by, starts_at, ends_at, revoked_at
+ | Time-boxed, audited
+ | admin_audit
+ | id, admin_user_id, action, tenant_id, install_id, detail (jsonb), ip, created_at
+ | Every admin action
+ | 7. Database design: Tenant install (pmx_tenants or a dedicated database)
+Each Tenant application install has one database: the public schema holds install-wide data, and every client gets its own schema with the same 30 tables. A dedicated install has the same layout with a single client schema.
+7.1 public schema (one copy per install)
+Table
+ | Key columns
+ | Notes
+ | tenancy_client
+ | id, schema_name (unique), control_tenant_id, slug, name, status, plan_code, limits (jsonb), created_on
+ | django-tenants Client model; mirrors the Control DB tenant
+ | tenancy_domain
+ | id, domain (unique), tenant_id, is_primary
+ | django-tenants Domain model
+ | candidates
+ | id, email (citext unique), name, phone, status (active, deletion_requested, deleted)
+ | One identity per person per install
+ | candidate_otps
+ | id, email, code_hash, expires_at, attempts, locked_until
+ | 10-minute codes
+ | candidate_sessions
+ | id, candidate_id, refresh_token_hash, ip, user_agent, expires_at, revoked_at
+ | 
+ | candidate_invitation_index
+ | id, candidate_id, client_id, invitation_id, org_name, assessment_title, role_title, status, expires_at, submitted_at, report_allowed
+ | Candidate home across clients of this install
+ | report_shares
+ | id, public_id (unique), candidate_id, client_id, invitation_id, snapshot (jsonb), og_image_key, enabled, view_count, revoked_at
+ | Verify page never touches a client schema
+ | catalog_skills, catalog_skill_aliases
+ | Same columns as the Control DB tables, plus catalog_version
+ | Read-only copies
+ | catalog_prompts
+ | feature, version, system_prompt, user_template, json_schema, model_tier, is_active
+ | Read-only copy
+ | catalog_settings
+ | key, value (jsonb), version
+ | Read-only copy of platform settings
+ | control_outbox
+ | id, event_id (unique), type (usage, heartbeat, alias_pending, tenant_status), payload (jsonb), created_at, sent_at, attempts
+ | Events to the Product Admin application
+ | django_celery_beat_*
+ | Standard Celery Beat tables
+ | Scheduled jobs
+ | 7.2 Client schema (one per client, for example acme)
+Columns are as in Database Design v1.2; only the location changes (a schema instead of a separate database).
+Group
+ | Tables
+ | People and settings
+ | users, user_invites, password_resets, org_settings (branding, defaults, anti-cheating, report mode, retention, proctoring defaults, media retention, integrity weights), llm_config
+ | Jobs and candidates
+ | job_descriptions (with embedding), jd_skills, org_candidates (resume, parsed data, embedding, candidate_id from public), candidate_skills, applications (match score, pipeline status)
+ | Question bank and papers
+ | questions (type: mcq_single, mcq_multi, true_false, coding), question_mcq, coding_problems, problem_starter_codes, problem_test_cases, assessments (purpose: jd_based, skill_based, template), assessment_questions (section, points, time_limit_sec, snapshot), assessment_proctoring
+ | Invitations and sittings
+ | invitations, attempts (deadline, frozen order, reference photo, proctoring status), attempt_questions, attempt_sessions, consents (scopes)
+ | Answers and results
+ | answers (MCQ, selected jsonb), coding_submissions (final Submit only), submission_test_results, proctoring_events (type, severity, snapshot path), results (points, sections, skills, integrity, flags)
+ | Logs
+ | llm_calls, audit_log, outbox
+ | Rules that keep isolation: a tenant table never references another client's schema; candidate_id points to public.candidates by value; files live in the client's own storage bucket (pmx-acme) with only paths in the database; Celery tasks always run inside schema_context(<schema>).
+8. Product Admin to install integration
+The two applications never share a database. The Product Admin application calls each install's internal API to change tenants, and each install pulls catalog updates and pushes usage and heartbeats back. Every request is signed with the install's own key.
+Authentication. HMAC-SHA256 over method, path, timestamp and body, with a per-install key (stored hashed in installs.api_key_hash, plain on the install's server). Requests older than 5 minutes are refused. Internal endpoints listen on /internal/ and are allowed only from the Product Admin VPS IP. Every call is logged in provisioning_jobs on one side and the audit log on the other.
+Direction
+ | Endpoint
+ | Purpose
+ | Admin → install
+ | POST /internal/tenants
+ | Create client: schema via migrate_schemas, Domain row, storage bucket, default settings
+ | Admin → install
+ | POST /internal/tenants/{slug}/org-admin
+ | Create the first Org Admin; returns a one-time temporary password
+ | Admin → install
+ | POST /internal/tenants/{slug}/suspend, /reactivate, /close
+ | Change status; close exports a dump and schedules schema drop after the grace period
+ | Admin → install
+ | PUT /internal/tenants/{slug}/plan
+ | New plan code and limits
+ | Admin → install
+ | POST /internal/support-access
+ | Open a time-boxed read-only support session for an approved request
+ | Install → admin
+ | GET /api/catalog?since=<version>
+ | Pull skills, prompts, settings, plans when the Control DB version is newer (every 10 minutes)
+ | Install → admin
+ | POST /api/usage
+ | Push monthly usage per tenant (nightly, from control_outbox)
+ | Install → admin
+ | POST /api/heartbeat
+ | App version, schema version, failed tenants, queue depth, disk (every 5 minutes)
+ | Install → admin
+ | POST /api/aliases
+ | Report unknown skill terms for approval
+ | Creating a client, end to end.
+Operator fills Tenants → New in the Product Admin: name, slug, plan, install (shared or a dedicated one).
+Product Admin writes tenants (status provisioning) and a provisioning_jobs row, then calls the install.
+The install creates the schema and runs tenant migrations, adds the Domain, creates the bucket and seeds settings, then answers with the schema version.
+Product Admin calls org-admin and shows the temporary password once; the operator passes it to the client.
+Tenant status becomes active; the next heartbeat confirms it.
+If a call fails, the job retries three times with backoff and the tenant stays in provisioning, shown in red to the operator. The install treats every internal call as idempotent by slug and job id.
+When the Product Admin is down. Installs keep running on their last catalog copy; usage and heartbeats wait in control_outbox and are sent later. Only new tenant creation and plan changes pause.
+9. Security, isolation and technology stack
+Isolation works at four levels: separate applications, separate databases for admin and tenants, a schema per client inside the tenant database, and a database per client where the contract asks for it.
+Control
+ | How
+ | Admin separated from clients
+ | Product Admin on its own VPS, DNS name and database; IP allowlist plus TOTP; no client data stored there
+ | Client separated from client
+ | django-tenants sets search_path per request; tenant models exist only in client schemas; automated tests call every endpoint as client A with client B's ids and expect 404
+ | Database roles
+ | Tenant application connects with a role that cannot reach pmx_control; Product Admin role cannot reach pmx_tenants
+ | Internal API
+ | HMAC-signed, timestamped, IP-restricted, audited on both sides
+ | Secrets
+ | AI keys, Judge0 token and install keys encrypted at rest; master key only in server environment
+ | Candidate code
+ | Runs only in Judge0 on a separate VPS with no outbound internet
+ | Proctoring media
+ | Client's own bucket, signed URLs, per-client retention, deletion job, audited views
+ | Support access
+ | Time-boxed, approved, read-only, logged in support_access and the tenant's audit log
+ | Layer
+ | Choice
+ | Language and framework
+ | Python 3.12, Django 5.x, Django REST Framework
+ | Multi-tenancy
+ | django-tenants (schema per client)
+ | Database
+ | PostgreSQL 16 with pgvector and citext; PgBouncer
+ | Jobs and realtime
+ | Celery with Redis; Celery Beat; Django Channels
+ | Staff UI
+ | Django templates, HTMX, a small design system in CSS
+ | Candidate test runner
+ | React and TypeScript bundle built with Vite, Monaco editor, MediaPipe face detection in the browser
+ | Files
+ | MinIO (S3 API) per client bucket
+ | PDF
+ | WeasyPrint for HR reports
+ | AI
+ | Provider layer over the OpenAI-compatible SDK: Azure OpenAI default, bring-your-own supported
+ | Code execution
+ | Judge0 CE (GPL v3) as a separate service
+ | Auth
+ | Django auth with Argon2 for staff, email OTP for candidates, django-otp TOTP for admin users
+ | Quality
+ | pytest, pytest-django, Playwright, Ruff, mypy
+ | 10. Hosting and release
+Three IONOS VPS in production: the tenant VPS carries the shared install (and small dedicated installs), the admin VPS carries the Product Admin, and the Judge0 VPS runs candidate code. Approximate running cost is USD 45 to 60 a month plus Azure OpenAI usage.
+Server
+ | Plan
+ | Runs
+ | Database
+ | Tenant VPS
+ | VPS L+ (4 vCore, 8 GB, 240 GB)
+ | Nginx, pramanix-app web and worker (shared install), Redis, MinIO, PgBouncer, PostgreSQL; dedicated installs as extra Compose projects
+ | pmx_tenants, plus pmx_<client> for dedicated clients
+ | Admin VPS
+ | Smallest plan (1 to 2 vCore, 2 GB)
+ | Nginx, pramanix-admin web and worker, PostgreSQL
+ | pmx_control
+ | Judge0 VPS
+ | VPS L+ (4 vCore, 8 GB), Ubuntu 22.04 with cgroup v1
+ | Judge0 CE with its own PostgreSQL and Redis
+ | Judge0's own
+ | A dedicated install for a large client, or one that wants physical separation, moves to its own VPS paid for in that client's contract.
+Repositories. Two repositories, each with its own CI pipeline, Docker image and release notes:
+Repository
+ | Contains
+ | Deploys to
+ | pramanix-admin
+ | Product Admin Django project, Control DB migrations, internal API client, catalog publishing
+ | Admin VPS
+ | pramanix-app
+ | Tenant Django project (staff UI, candidate test runner bundle, public verify page), django-tenants migrations, internal API endpoints, catalog sync
+ | Tenant VPS (shared and dedicated installs), on-prem
+ | Nothing is shared as code between them. The internal API is described in an OpenAPI file kept in pramanix-app and versioned (/internal/v1/); pramanix-admin pins the version it speaks. Catalog data (skills, prompts, settings, plans) has its master copy in the Control DB and read-only copies in each install, so neither project imports the other's models.
+Development. Every developer runs both applications, PostgreSQL and Judge0 in local Docker; the shared dev and staging environment uses Sulu's free Judge0 submissions until the Judge0 VPS is ready.
+Release order. One version number for both applications.
+Deploy pramanix-admin first; it accepts the old and new install API versions.
+For each install in the targets list (shared first, then dedicated): back up, pull the image, run migrate_schemas --shared, then tenant migrations for every schema, restart web and worker.
+Each install reports its new version in the next heartbeat; failed tenants show in Releases with the error.
+Migrations are expand-then-contract so the previous version keeps working while a tenant lags.
+Backups. Nightly pg_dump of pmx_control, pmx_tenants and each dedicated database, plus MinIO buckets, encrypted and stored off-server, 30 daily and 12 monthly. A single client restores from the shared dump with pg_restore --schema=<client>.
+11. Changes to existing documents and backlog
+Functional scope (PRD v3.1, user stories, prototype) stays the same; what changes is the stack, the separation of the Product Admin, and where tables live.
+Document
+ | Change
+ | Functional PRD v3.1
+ | ACC-01 and ACC-02: tenants and first Org Admin created from the Product Admin application (CLI as fallback); platform console moves from Later to Phase 1 as a separate application
+ | Developer Handbook
+ | Stack tabs (Backend, UI, Database, Infra) to be rewritten for Django, django-tenants, Celery, HTMX and the three-VPS layout
+ | Database Design v1.2 (Word)
+ | Platform DB becomes Control DB (section 6) plus the install public schema (section 7.1); client databases become client schemas (section 7.2)
+ | Backlog
+ | New epic: Product Admin application (admin users and TOTP, installs, tenants and provisioning, plans, catalog, usage, releases, audit); DB stories switch to django-tenants; .NET-specific tasks replaced
+ | Prototype
+ | The PraAmit operator tab represents the Product Admin application; no change needed for a demo
+ | Open questions
+☐ Confirm that the team builds in Django (this document assumes it).
+☐ Should on-prem installs be able to run without any connection to the Product Admin (fully offline licence)?
+☐ Custom domains per client (for example assess.acme.com) in Phase 1, or later?
+

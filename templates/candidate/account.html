@@ -1,0 +1,42 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "My account" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="small" href="{% url 'candidate:home' %}">{% icon 'arrow-left' 14 %} {% translate "My assessments" %}</a>
+  <h1>{% translate "My account" %}</h1>
+  <p class="muted">{{ request.candidate.email }}</p>
+</div>
+<div class="grid cand-account">
+  <section class="card stack" aria-labelledby="details-h">
+    <h2 id="details-h">{% translate "Your details" %}</h2>
+    <form method="post" class="stack" novalidate>
+      {% csrf_token %}
+      {% include "components/field.html" with field=form.name %}
+      {% include "components/field.html" with field=form.phone %}
+      {% include "components/field.html" with field=form.preferred_language %}
+      <div><button class="btn btn-primary" type="submit"><span class="spinner"></span> {% translate "Save changes" %}</button></div>
+    </form>
+  </section>
+  <section class="card stack cand-danger" aria-labelledby="delete-h">
+    <h2 id="delete-h">{% translate "Delete my account" %}</h2>
+    <p class="muted">{% translate "We remove your personal data from every organisation that invited you within 7 days: your name, contact details, resume, photos and monitoring media. Your public report links stop working immediately. Organisations keep anonymous scores only." %}</p>
+    {% if share_count %}<div class="alert alert-warning">{% icon 'link' %} <div>{% blocktranslate count n=share_count %}{{ n }} public report link will stop working.{% plural %}{{ n }} public report links will stop working.{% endblocktranslate %}</div></div>{% endif %}
+    <div><button class="btn btn-danger" type="button" data-open-modal="delete-modal">{% icon 'trash' 16 %} {% translate "Delete my account" %}</button></div>
+  </section>
+</div>
+<dialog class="modal" id="delete-modal" aria-labelledby="delete-modal-h">
+  <form method="post" action="{% url 'candidate:account_delete' %}" class="modal-body stack">
+    {% csrf_token %}
+    <h3 id="delete-modal-h">{% translate "Delete your account?" %}</h3>
+    <p class="muted">{% translate "This cannot be undone. Type your email address to confirm." %}</p>
+    <div class="field"><label for="confirm_email">{% translate "Email address" %}</label>
+      <input id="confirm_email" type="email" name="confirm_email" autocomplete="off" required placeholder="{{ request.candidate.email }}"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-ghost" type="button" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-danger" type="submit">{% translate "Delete permanently" %}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

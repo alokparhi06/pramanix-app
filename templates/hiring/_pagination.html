@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+<div class="pagination">
+  <span class="xs subtle grow">{% blocktranslate with a=page.start_index b=page.end_index n=page.paginator.count %}{{ a }}–{{ b }} of {{ n }}{% endblocktranslate %}</span>
+  {% if page.has_previous %}<a class="btn btn-sm btn-ghost" href="?page={{ page.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">{% icon 'chevron-left' 14 %} {% translate "Previous" %}</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn-sm btn-ghost" href="?page={{ page.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if status %}&status={{ status }}{% endif %}">{% translate "Next" %} {% icon 'chevron-right' 14 %}</a>{% endif %}
+</div>
+{% endif %}

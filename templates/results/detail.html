@@ -1,0 +1,298 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{{ candidate.name }} · {% translate "Result" %}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/results.css' %}">
+{% if coding %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/github-dark.min.css">{% endif %}
+{% endblock %}
+{% block content %}
+<div class="crumbs no-print"><a href="{% url 'results:list' %}">{% translate "Results" %}</a> {% icon 'chevron-right' 12 %} <span>{{ candidate.name }}</span></div>
+<div class="page-head">
+  <div class="row" style="gap:14px;flex-wrap:nowrap">
+    <span class="avatar avatar-lg">{{ candidate.name|initials }}</span>
+    <div><h1 style="margin:0">{{ candidate.name }}</h1>
+      <p>{{ candidate.email }} · {{ assessment.title }}{% if jd %} · {{ jd.title }}{% endif %}</p></div>
+  </div>
+  <div class="row no-print">
+    {% if application %}{% badge application.status application.get_status_display %}{% endif %}
+    <a class="btn btn-primary" href="{% url 'results:pdf' attempt.pk %}">{% icon 'download' 16 %} {% translate "HR report (PDF)" %}</a>
+  </div>
+</div>
+
+{% if result.coding_pending %}
+<div class="alert alert-warning animate-in" style="margin-bottom:16px">{% icon 'clock' %}
+  <div class="grow"><strong>{% translate "Coding answers are still being graded." %}</strong>
+    <div class="small">{% translate "The score below counts coding questions as 0 until grading finishes; it updates automatically." %}</div></div>
+  <a class="btn btn-sm no-print" href="#coding" data-res-goto="coding">{% translate "View coding" %}</a>
+</div>
+{% endif %}
+
+{% if result.integrity_label == 'low' %}
+<div class="alert alert-danger animate-in" style="margin-bottom:16px">{% icon 'alert-triangle' %}
+  <div class="grow"><strong>{% translate "Low integrity — consider re-issuing the assessment." %}</strong>
+    <div class="small">{% translate "Several monitoring events were recorded. Review the timeline before deciding; the score itself is unaffected." %}</div></div>
+  {% if can_reissue %}<a class="btn btn-sm no-print" href="{{ reissue_url }}">{% icon 'refresh' 14 %} {% translate "Re-issue link" %}</a>{% endif %}
+</div>
+{% endif %}
+
+<section class="card res-hero card-glow">
+  <div class="res-hero-ring">
+    {% translate "Score" as score_lbl %}{% score_ring result.percentage 148 score_lbl %}
+  </div>
+  <div class="res-hero-main">
+    <div class="row">
+      {% badge result.band band_label %}
+      {% if result.passed %}<span class="badge badge-success">{% translate "Pass" %}</span>{% else %}<span class="badge badge-danger">{% translate "Did not pass" %}</span>{% endif %}
+      <span class="xs subtle">{% blocktranslate with t=assessment.pass_threshold %}Pass mark {{ t }}%{% endblocktranslate %}</span>
+    </div>
+    <div class="res-hero-stats">
+      <div class="kpi"><span class="kpi-label">{% icon 'target' 14 %} {% translate "Points" %}</span><span class="kpi-value">{{ result.earned_points|floatformat:"-2" }}<small class="subtle"> / {{ result.total_points|floatformat:"-2" }}</small></span></div>
+      <div class="kpi"><span class="kpi-label">{% icon 'check-circle' 14 %} {% translate "Correct" %}</span><span class="kpi-value">{{ result.correct_count }}<small class="subtle"> / {{ question_total }}</small></span></div>
+      <div class="kpi"><span class="kpi-label">{% icon 'clock' 14 %} {% translate "Time used" %}</span><span class="kpi-value">{{ time_used }}<small class="subtle"> / {{ duration }}</small></span></div>
+      <div class="kpi"><span class="kpi-label">{% icon 'activity' 14 %} {% translate "Answered" %}</span><span class="kpi-value">{{ result.answered_count }}<small class="subtle"> / {{ question_total }}</small></span></div>
+    </div>
+    <div class="xs subtle">
+      {% blocktranslate with at=attempt.submitted_at|date:"DATETIME_FORMAT" reason=attempt.get_submit_reason_display %}Submitted {{ at }} · {{ reason }}{% endblocktranslate %}
+      · {% translate "Verification ID" %} <span class="mono">{{ result.verification_id }}</span>
+    </div>
+  </div>
+  <div class="res-hero-integrity">
+    {% translate "Integrity" as int_lbl %}{% include "components/score_ring.html" with value=result.integrity_score size=112 label=int_lbl tone=integrity_tone circ=282.7 offset=integrity_offset %}
+    <div>{% badge result.integrity_label integrity_label_text %}</div>
+    <a class="xs no-print" href="#integrity" data-res-goto="integrity">{% translate "See timeline" %}</a>
+  </div>
+</section>
+
+<nav class="tabs res-tabs no-print" role="tablist">
+  <a class="tab is-active" href="#overview" data-res-tab="overview" role="tab">{% translate "Overview" %}</a>
+  <a class="tab" href="#questions" data-res-tab="questions" role="tab">{% translate "Questions" %} <span class="subtle">{{ questions|length }}</span></a>
+  {% if coding %}<a class="tab" href="#coding" data-res-tab="coding" role="tab">{% translate "Coding" %} <span class="subtle">{{ coding|length }}</span></a>{% endif %}
+  <a class="tab" href="#integrity" data-res-tab="integrity" role="tab">{% translate "Integrity" %} {% if events %}<span class="subtle">{{ events|length }}</span>{% endif %}</a>
+</nav>
+
+{# ------------------------------------------------------------------ overview #}
+<div class="res-panel" id="overview" data-res-panel="overview">
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-head"><h3>{% translate "Sections" %}</h3></div>
+      <div class="stack-sm stagger">
+        {% for s in sections %}
+        <div class="meter"><span>{{ s.label }}</span><div class="progress"><span class="res-bar tone-bar-{{ s.tone }}" style="width:0" data-width="{{ s.pct }}"></span></div><span class="right bold">{{ s.pct|floatformat:0 }}%</span></div>
+        <div class="xs subtle" style="margin-top:2px">{% blocktranslate with e=s.earned t=s.total %}{{ e }} of {{ t }} points{% endblocktranslate %}</div>
+        {% empty %}<p class="subtle small">{% translate "No sections." %}</p>{% endfor %}
+      </div>
+      <div class="card-head" style="margin-top:22px"><h3>{% translate "Skills" %}</h3></div>
+      <div class="stack-sm stagger">
+        {% for s in skills %}
+        <div class="meter"><span title="{{ s.name }}" class="res-ellipsis">{{ s.name }}</span><div class="progress"><span class="res-bar tone-bar-{{ s.tone }}" style="width:0" data-width="{{ s.pct }}"></span></div><span class="right bold">{{ s.pct|floatformat:0 }}%</span></div>
+        {% empty %}<p class="subtle small">{% translate "No skills." %}</p>{% endfor %}
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card" id="recommendation">
+        <div class="card-head"><h3>{% translate "Recommendation" %}</h3>
+          {% if result.recommended_by %}<span class="xs subtle">{% blocktranslate with name=result.recommended_by.name at=result.recommended_at|date:"SHORT_DATETIME_FORMAT" %}by {{ name }}, {{ at }}{% endblocktranslate %}</span>{% endif %}</div>
+        <form method="post" action="{% url 'results:recommend' attempt.pk %}" class="stack-sm">{% csrf_token %}
+          <textarea name="recommendation" rows="5" maxlength="{{ recommendation_max }}" placeholder="{% translate 'Your assessment of this candidate, shown in the HR report.' %}">{{ result.recommendation }}</textarea>
+          <div class="row" style="justify-content:flex-end"><button class="btn btn-soft btn-sm" type="submit">{% icon 'check' 14 %} {% translate "Save recommendation" %}</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{% translate "Decision" %}</h3>{% if application %}{% badge application.status application.get_status_display %}{% endif %}</div>
+        {% if application %}
+          {% if application.status_note %}<p class="small muted">“{{ application.status_note }}”</p>{% endif %}
+          <form method="post" action="{% url 'results:status' attempt.pk %}" class="stack-sm">{% csrf_token %}
+            <input type="text" name="note" maxlength="500" placeholder="{% translate 'Note (optional)' %}">
+            <div class="row" style="justify-content:flex-end">
+              <button class="btn btn-sm" name="action" value="reject" data-confirm="{% translate 'Reject this candidate for the job?' %}">{% icon 'x-circle' 14 %} {% translate "Reject" %}</button>
+              <button class="btn btn-primary btn-sm" name="action" value="shortlist">{% icon 'star' 14 %} {% translate "Shortlist" %}</button>
+            </div>
+          </form>
+          <p class="xs subtle" style="margin-top:10px">{% translate "Integrity never changes the score or status automatically. You decide." %}</p>
+        {% else %}
+          <p class="small subtle">{% translate "This assessment was sent without a job application, so there is no pipeline status to change." %}</p>
+        {% endif %}
+      </div>
+
+      <div class="card card-tight">
+        <dl class="kv">
+          <dt>{% translate "Started" %}</dt><dd>{{ attempt.started_at|date:"DATETIME_FORMAT" }}</dd>
+          <dt>{% translate "Submitted" %}</dt><dd>{{ attempt.submitted_at|date:"DATETIME_FORMAT" }}</dd>
+          <dt>{% translate "How it ended" %}</dt><dd>{{ attempt.get_submit_reason_display }}</dd>
+          <dt>{% translate "Negative marking" %}</dt><dd>{% if assessment.negative_marking %}{% translate "On (−25% per wrong answer)" %}{% else %}{% translate "Off" %}{% endif %}</dd>
+          <dt>{% translate "Invitation" %}</dt><dd>{% badge invitation.status invitation.get_status_display %}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ------------------------------------------------------------------ questions #}
+<div class="res-panel" id="questions" data-res-panel="questions">
+  <div class="stack">
+  {% for q in questions %}
+    <article class="card res-q {% if q.skipped %}is-skipped{% elif q.is_correct %}is-correct{% else %}is-wrong{% endif %}">
+      <header class="row-between">
+        <div class="row"><span class="res-qnum">{{ q.seq }}</span>
+          <span class="chip">{{ q.content.skill }}</span>{% badge q.content.difficulty %}
+          {% if q.content.type == 'mcq_multi' %}<span class="xs subtle">{% translate "Select all that apply" %}</span>{% endif %}</div>
+        <div class="row small">
+          {% if q.skipped %}<span class="badge badge-neutral">{% translate "Skipped" %}</span>
+          {% elif q.is_correct %}<span class="badge badge-success">{% translate "Correct" %}</span>
+          {% else %}<span class="badge badge-danger">{% translate "Wrong" %}</span>{% endif %}
+          <span class="bold">{{ q.awarded|floatformat:"-2" }} / {{ q.points|floatformat:"-2" }}</span>
+          <span class="subtle">{% icon 'clock' 14 %} {{ q.time_spent }}</span>
+        </div>
+      </header>
+      <div class="res-qtext">{{ q.content.text }}</div>
+      <ul class="res-options">
+        {% for o in q.options %}
+        <li class="res-opt {% if o.selected and o.is_correct %}is-hit{% elif o.selected %}is-miss{% elif o.is_correct %}is-key{% endif %}">
+          <span class="res-opt-mark">{% if o.selected and o.is_correct %}{% icon 'check' 14 %}{% elif o.selected %}{% icon 'x' 14 %}{% elif o.is_correct %}{% icon 'check' 14 %}{% endif %}</span>
+          <span class="grow">{{ o.text }}</span>
+          {% if o.selected %}<span class="xs res-opt-tag">{% translate "Candidate's answer" %}</span>{% endif %}
+          {% if o.is_correct %}<span class="xs res-opt-tag res-opt-tag-key">{% translate "Correct answer" %}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% if q.content.explanation %}<details class="res-expl"><summary>{% translate "Explanation" %}</summary><div class="small muted">{{ q.content.explanation|linebreaksbr }}</div></details>{% endif %}
+    </article>
+  {% empty %}
+    <div class="card"><div class="empty"><p>{% translate "No multiple-choice questions in this paper." %}</p></div></div>
+  {% endfor %}
+  </div>
+</div>
+
+{# ------------------------------------------------------------------ coding (S63) #}
+{% if coding %}
+<div class="res-panel" id="coding" data-res-panel="coding">
+  <div class="stack">
+  {% for c in coding %}{% with sub=c.submission %}
+    <article class="card">
+      <div class="card-head">
+        <div><h3>{{ c.seq }}. {{ c.content.title|default:c.content.skill }}</h3>
+          <div class="row xs subtle"><span class="chip">{{ c.content.skill }}</span>{% badge c.content.difficulty %}{% if sub %}<span>{% icon 'code' 14 %} {{ c.language }}</span>{% if sub.auto_submitted %}<span>{% translate "auto-submitted at deadline" %}</span>{% endif %}{% endif %}</div></div>
+        <div class="row">
+          {% if sub %}{% badge sub.status sub.get_status_display %}
+            <span class="bold">{% if sub.status == 'graded' %}{{ sub.points_earned|floatformat:"-2" }}{% else %}—{% endif %} / {{ c.points|floatformat:"-2" }}</span>
+            {% if sub.status in regradable %}
+            <form method="post" action="{% url 'results:regrade' attempt.pk sub.pk %}" class="no-print">{% csrf_token %}
+              <button class="btn btn-sm" type="submit">{% icon 'refresh' 14 %} {% translate "Regrade" %}</button></form>
+            {% endif %}
+          {% else %}<span class="badge badge-neutral">{% translate "Not submitted" %}</span><span class="bold">0 / {{ c.points|floatformat:"-2" }}</span>{% endif %}
+        </div>
+      </div>
+      {% if sub %}
+        {% if sub.status == 'graded' %}<p class="small muted">{% blocktranslate with p=sub.passed_cases t=sub.total_cases %}{{ p }} of {{ t }} hidden test cases passed.{% endblocktranslate %}</p>{% endif %}
+        <pre class="code-block res-code"><code class="language-{{ c.hljs }}">{{ sub.source_code }}</code></pre>
+        {% if sub.compile_output %}<details class="res-expl" open><summary>{% translate "Compiler output" %}</summary><pre class="code-block res-code-sm">{{ sub.compile_output }}</pre></details>{% endif %}
+        {% if c.cases %}
+        <div class="table-wrap" style="margin-top:14px"><table class="table res-cases">
+          <thead><tr><th>#</th><th>{% translate "Input" %}</th><th>{% translate "Expected" %}</th><th>{% translate "Output" %}</th><th>{% translate "Status" %}</th><th>{% translate "Time" %}</th><th>{% translate "Memory" %}</th><th>{% translate "Weight" %}</th></tr></thead>
+          <tbody>
+          {% for row in c.cases %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><pre class="res-io">{{ row.case.input|truncatechars:400 }}</pre></td>
+              <td><pre class="res-io">{{ row.case.expected_output|truncatechars:400 }}</pre></td>
+              <td><pre class="res-io">{{ row.result.stdout|truncatechars:400 }}</pre></td>
+              <td>{% if row.result.passed %}<span class="badge badge-success">{{ row.result.get_status_display }}</span>{% else %}<span class="badge badge-danger">{{ row.result.get_status_display }}</span>{% endif %}</td>
+              <td class="small">{% if row.result.time_ms is not None %}{{ row.result.time_ms }} ms{% else %}—{% endif %}</td>
+              <td class="small">{% if row.result.memory_kb is not None %}{{ row.result.memory_kb }} KB{% else %}—{% endif %}</td>
+              <td class="small">{{ row.case.weight|floatformat:"-2" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody></table></div>
+        {% endif %}
+      {% else %}
+        <p class="small subtle">{% translate "The candidate did not submit code for this question." %}</p>
+      {% endif %}
+    </article>
+  {% endwith %}{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# ------------------------------------------------------------------ integrity (S64) #}
+<div class="res-panel" id="integrity" data-res-panel="integrity">
+  <div class="alert alert-info" style="margin-bottom:16px">{% icon 'info' %}<div class="small">{% translate "Integrity is a signal for review, not proof of cheating. It never changes the score, pass or fail, or the application status. Repeated events of the same type within 30 seconds count once." %}</div></div>
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-head"><h3>{% translate "Event timeline" %}</h3><span class="xs subtle">{% blocktranslate with s=result.integrity_score %}Score {{ s }} / 100{% endblocktranslate %}</span></div>
+      {% if events %}
+      <div class="timeline stagger">
+        {% for row in events %}{% with ev=row.event %}
+        <div class="tl-item sev-{{ ev.severity }}">
+          <div class="row-between"><strong class="small">{{ row.label }}</strong>
+            <span class="xs subtle">{{ ev.server_ts|time:"H:i:s" }} · +{{ row.offset }}</span></div>
+          <div class="row xs subtle">
+            {% badge ev.severity %}
+            {% if ev.question_seq %}<span>{% blocktranslate with n=ev.question_seq %}Question {{ n }}{% endblocktranslate %}</span>{% endif %}
+            {% if ev.counted %}<span class="res-deduct">−{{ ev.weight_applied }}</span>{% elif ev.weight_applied == 0 and ev.type != 'snapshot' %}<span>{% translate "not counted (repeat)" %}</span>{% endif %}
+          </div>
+          {% if row.has_snapshot %}<a href="{% url 'results:snapshot' attempt.pk ev.pk %}" target="_blank" rel="noopener" class="res-thumb"><img src="{% url 'results:snapshot' attempt.pk ev.pk %}" alt="{% translate 'Snapshot' %}" loading="lazy"></a>{% endif %}
+        </div>
+        {% endwith %}{% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="empty-icon">{% icon 'shield-check' 28 %}</div><p class="small">{% translate "No monitoring events were recorded." %}</p></div>
+      {% endif %}
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="card-head"><h3>{% translate "Flags" %}</h3></div>
+        {% if flag_table %}
+        <table class="table res-compact"><thead><tr><th>{% translate "Event" %}</th><th class="right">{% translate "Events" %}</th><th class="right">{% translate "Counted" %}</th><th class="right">{% translate "Deducted" %}</th></tr></thead>
+          <tbody>{% for f in flag_table %}<tr><td class="small">{{ f.label }}</td><td class="right">{{ f.count }}</td><td class="right">{{ f.counted }}</td><td class="right">{% if f.deducted %}−{{ f.deducted }}{% else %}0{% endif %}</td></tr>{% endfor %}</tbody></table>
+        {% else %}<p class="small subtle">{% translate "No flags." %}</p>{% endif %}
+      </div>
+
+      {% if similarity_flags %}
+      <div class="card">
+        <div class="card-head"><h3>{% icon 'flag' 16 %} {% translate "Answer-pattern similarity" %}</h3></div>
+        <ul class="stack-sm res-plain">
+          {% for s in similarity_flags %}
+          <li class="small"><a href="{% url 'results:detail' s.attempt_id %}">{{ s.candidate_name }}</a> —
+            {% blocktranslate with n=s.identical_wrong t=s.wrong_total %}{{ n }} of {{ t }} wrong answers identical{% endblocktranslate %}</li>
+          {% endfor %}
+        </ul>
+        <p class="xs subtle">{% translate "Candidates on the same paper chose the same wrong options. Review both results before drawing conclusions." %}</p>
+      </div>
+      {% endif %}
+
+      {% if reference_photo or snapshots %}
+      <div class="card">
+        <div class="card-head"><h3>{% icon 'camera' 16 %} {% translate "Photos" %}</h3><span class="xs subtle">{% translate "Every view is logged." %}</span></div>
+        {% if reference_photo %}<div class="small muted" style="margin-bottom:6px">{% translate "Reference photo" %}</div>
+          <a class="res-thumb res-thumb-lg" href="{% url 'results:reference_photo' attempt.pk %}" target="_blank" rel="noopener"><img src="{% url 'results:reference_photo' attempt.pk %}" alt="{% translate 'Reference photo' %}" loading="lazy"></a>{% endif %}
+        {% if snapshots %}<div class="small muted" style="margin:12px 0 6px">{% translate "Periodic snapshots" %}</div>
+          <div class="res-gallery">{% for row in snapshots %}<a class="res-thumb" href="{% url 'results:snapshot' attempt.pk row.event.pk %}" target="_blank" rel="noopener" title="+{{ row.offset }}"><img src="{% url 'results:snapshot' attempt.pk row.event.pk %}" alt="+{{ row.offset }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+      </div>
+      {% elif attempt.media_deleted_at %}
+      <div class="card card-tight small subtle">{% blocktranslate with at=attempt.media_deleted_at|date:"DATE_FORMAT" %}Proctoring photos were deleted on {{ at }} under the retention policy.{% endblocktranslate %}</div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-head"><h3>{% icon 'monitor' 16 %} {% translate "Sessions" %}</h3></div>
+        {% if sessions %}
+        <div class="table-wrap"><table class="table res-compact"><thead><tr><th>{% translate "Started" %}</th><th>{% translate "IP" %}</th><th>{% translate "Device" %}</th><th>{% translate "Ended" %}</th></tr></thead>
+          <tbody>{% for s in sessions %}<tr>
+            <td class="small">{{ s.started_at|time:"H:i:s" }}</td>
+            <td class="small mono">{{ s.ip|default:"—" }}</td>
+            <td class="xs subtle res-ua" title="{{ s.user_agent }}">{{ s.user_agent|truncatechars:60|default:"—" }}{% if s.screen_count and s.screen_count > 1 %} · {% blocktranslate with n=s.screen_count %}{{ n }} screens{% endblocktranslate %}{% endif %}</td>
+            <td class="small">{% if s.ended_at %}{{ s.ended_at|time:"H:i:s" }}{% if s.end_reason %} <span class="xs subtle">{{ s.end_reason }}</span>{% endif %}{% else %}—{% endif %}</td>
+          </tr>{% endfor %}</tbody></table></div>
+        {% else %}<p class="small subtle">{% translate "No sessions recorded." %}</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/results.js' %}" defer></script>
+{% if coding %}<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/csharp.min.js" defer></script>{% endif %}
+{% endblock %}

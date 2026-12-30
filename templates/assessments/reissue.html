@@ -1,0 +1,27 @@
+{% extends "assessments/_base.html" %}
+{% block title %}{% translate "Re-issue link" %}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:list' %}">{% translate "Assessments" %}</a> {% icon 'chevron-right' 12 %}
+  <a href="{% url 'assessments:review' a.pk %}">{{ a.title|truncatechars:50 }}</a> {% icon 'chevron-right' 12 %} {% translate "Re-issue" %}</div>
+<div class="animate-in" style="max-width:560px;margin:0 auto">
+  <div class="card">
+    <div class="row" style="margin-bottom:16px"><span class="avatar avatar-lg">{{ inv.org_candidate.name|initials }}</span>
+      <div><h2 style="margin:0">{% blocktranslate with name=inv.org_candidate.name %}Re-issue the link for {{ name }}{% endblocktranslate %}</h2>
+        <div class="small muted">{{ inv.org_candidate.email }} · {% badge inv.status %}</div></div></div>
+    {% if inv.status == "superseded" %}
+      <div class="alert alert-info">{% icon 'info' %} <span>{% translate "This link was already re-issued." %}</span></div>
+      <a class="btn" href="{% url 'assessments:review' a.pk %}#invitations" style="margin-top:12px">{% icon 'arrow-left' 16 %} {% translate "Back to invitations" %}</a>
+    {% else %}
+    <form method="post" class="stack">{% csrf_token %}
+      <p class="small muted">{% translate "The old link stops working at once. An attempt in progress is submitted automatically and stays visible in results. The candidate gets a new link by email." %}</p>
+      {% if attempt and attempt.status == "in_progress" %}<div class="alert alert-warning">{% icon 'alert-triangle' %} <span>{% translate "The candidate is taking this test right now; it will be submitted with reason “superseded”." %}</span></div>{% endif %}
+      {% include "components/field.html" with field=form.reason %}
+      <div class="row" style="justify-content:flex-end">
+        <a class="btn btn-ghost" href="{% url 'assessments:review' a.pk %}">{% translate "Cancel" %}</a>
+        <button class="btn btn-primary" type="submit"><span class="spinner"></span>{% icon 'send' 16 %} {% translate "Re-issue link" %}</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

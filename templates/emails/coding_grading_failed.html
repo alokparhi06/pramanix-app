@@ -1,0 +1,3 @@
+{% extends "emails/base_email.html" %}
+{% block content %}<p>{% blocktranslate with name=candidate_name question=question_title title=assessment_title %}We could not grade the coding answer of {{ name }} to “{{ question }}” in “{{ title }}”, even after several retries. The submission is marked as pending.{% endblocktranslate %}</p>
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand_color|default:'#5b5bf6' }};color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">{% translate "Open result and regrade" %}</a></p>{% endblock %}

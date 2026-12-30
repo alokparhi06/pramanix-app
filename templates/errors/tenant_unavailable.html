@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Temporarily unavailable" %}{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:grid;place-items:center;padding:24px">
+  <div class="empty animate-in">
+    <div class="empty-icon">{% icon 'lock' 28 %}</div>
+    <h2>{% translate "This workspace is not available" %}</h2>
+    <p class="muted">{% translate "The organisation account is suspended or being set up. Please contact your administrator." %}</p>
+  </div>
+</div>
+{% endblock %}

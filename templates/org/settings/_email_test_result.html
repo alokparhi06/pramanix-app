@@ -1,0 +1,5 @@
+<div class="alert {% if ok %}alert-success{% else %}alert-danger{% endif %} animate-in">
+  {% if ok %}{% icon 'check-circle' %}{% else %}{% icon 'x-circle' %}{% endif %}
+  <div><strong>{% if ok %}{% translate "Test email sent" %}{% else %}{% translate "Sending failed" %}{% endif %}</strong>
+    {% if message %}<div class="small">{{ message }}</div>{% endif %}</div>
+</div>

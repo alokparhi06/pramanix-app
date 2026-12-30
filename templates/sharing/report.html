@@ -1,0 +1,65 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "My report" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block content %}
+<a class="small" href="{% url 'candidate:home' %}">{% icon 'arrow-left' 14 %} {% translate "My assessments" %}</a>
+{% if not data.available %}
+<div class="card empty animate-in cand-narrow">
+  <div class="empty-icon">{% icon 'info' 28 %}</div>
+  <h1 style="font-size:1.3rem">{% translate "Report not available" %}</h1>
+  <p class="muted">{% blocktranslate with org=data.org_name %}{{ org }} does not share reports with candidates, or your result is not ready yet.{% endblocktranslate %}</p>
+</div>
+{% else %}
+<article class="report-card card animate-in" style="--brand: {{ data.brand_color }}">
+  <header class="report-head">
+    <div>
+      <p class="cand-eyebrow">{{ data.org_name }}</p>
+      <h1>{{ data.assessment_title }}</h1>
+      {% if data.role_title %}<p class="muted">{{ data.role_title }}</p>{% endif %}
+    </div>
+    <div class="report-score">
+      {% if data.percentage is not None %}{% score_ring data.percentage 120 _("Score") %}{% endif %}
+      <span class="report-band band-{{ data.band }}">{% badge data.band %}</span>
+    </div>
+  </header>
+  {% if data.coding_pending %}<div class="alert alert-info">{% icon 'clock' %} <div>{% translate "Some coding answers are still being graded. Your report updates when grading finishes." %}</div></div>{% endif %}
+  <section aria-labelledby="skills-h">
+    <h2 id="skills-h" class="h3">{% translate "Skills" %}</h2>
+    <ul class="report-skills stagger" role="list">
+      {% for s in data.skills %}
+      <li><span class="grow">{{ s.name }}</span>{% if s.pct is not None %}<span class="meter" aria-hidden="true"><span style="width:{{ s.pct }}%"></span></span><span class="mono small">{{ s.pct }}%</span>{% endif %}{% badge s.band %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <footer class="report-foot">
+    <span>{% icon 'clock' 15 %} {{ data.date }}</span>
+    <span>{% icon 'shield-check' 15 %} {% translate "Verification ID" %} <strong class="mono">{{ data.verification_id }}</strong></span>
+  </footer>
+</article>
+
+<section class="card stack share-panel" aria-labelledby="share-h">
+  <h2 id="share-h">{% icon 'share' 18 %} {% translate "Share your result" %}</h2>
+  {% if share %}
+    <p class="muted">{% translate "Anyone with this link can see the report above — never your answers. You can turn it off at any time." %}</p>
+    <div class="input-group">
+      <input type="text" readonly value="{{ share_url }}" aria-label="{% translate 'Public link' %}" onfocus="this.select()">
+      <button class="btn btn-soft" type="button" data-copy="{{ share_url }}" data-copy-msg="{% translate 'Link copied' %}">{% icon 'copy' 16 %} {% translate "Copy" %}</button>
+    </div>
+    <div class="row">
+      <a class="btn btn-linkedin" href="{{ linkedin_url }}" target="_blank" rel="noopener">{% icon 'linkedin' 16 %} {% translate "Share on LinkedIn" %}</a>
+      <a class="btn btn-ghost" href="{{ share_url }}" target="_blank" rel="noopener">{% icon 'external' 16 %} {% translate "Open public page" %}</a>
+      <span class="subtle small">{% blocktranslate count n=share.view_count %}{{ n }} view{% plural %}{{ n }} views{% endblocktranslate %}</span>
+    </div>
+    <form method="post" action="{% url 'sharing:share_revoke' slug invitation_id %}" data-confirm="{% translate 'Turn off this link? It will stop working immediately.' %}">{% csrf_token %}
+      <button class="btn btn-ghost btn-sm" type="submit">{% icon 'x-circle' 16 %} {% translate "Revoke link" %}</button>
+    </form>
+  {% else %}
+    <p class="muted">{% translate "Create a public link to show this verified report to employers or on LinkedIn." %}</p>
+    <form method="post" action="{% url 'sharing:share_create' slug invitation_id %}">{% csrf_token %}
+      <button class="btn btn-primary" type="submit"><span class="spinner"></span> {% icon 'link' 16 %} {% translate "Create public link" %}</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

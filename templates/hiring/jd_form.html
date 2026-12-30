@@ -1,0 +1,61 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% if creating %}{% translate "New JD" %}{% else %}{% translate "Edit JD" %}{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'hiring:jd_list' %}">{% translate "Job descriptions" %}</a> {% icon 'chevron-right' 12 %}
+  {% if creating %}{% translate "New" %}{% else %}<a href="{% url 'hiring:jd_detail' jd.pk %}">{{ jd.title }}</a> {% icon 'chevron-right' 12 %} {% translate "Edit" %}{% endif %}</div>
+<div class="page-head">
+  <div><h1>{% if creating %}{% translate "New job description" %}{% else %}{% translate "Edit job description" %}{% endif %}</h1>
+    <p>{% translate "AI extracts core and nice-to-have skills and seniority when you save. You can adjust them afterwards." %}</p></div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate class="split">
+  {% csrf_token %}
+  <div class="card stack">
+    {% if form.non_field_errors %}<div class="alert alert-danger">{% icon 'alert-triangle' %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+    <div class="form-grid">
+      {% include "components/field.html" with field=form.title cls="span-2" %}
+      {% include "components/field.html" with field=form.department %}
+      {% include "components/field.html" with field=form.location %}
+      {% include "components/field.html" with field=form.employment_type %}
+      <div></div>
+      {% include "components/field.html" with field=form.experience_min %}
+      {% include "components/field.html" with field=form.experience_max %}
+    </div>
+    <div class="segmented" role="tablist" data-jd-source>
+      <label><input type="radio" name="_src" value="paste" checked><span>{% icon 'file-text' 14 %} {% translate "Paste text" %}</span></label>
+      <label><input type="radio" name="_src" value="upload" {% if form.source_file.errors %}checked{% endif %}><span>{% icon 'upload' 14 %} {% translate "Upload file" %}</span></label>
+    </div>
+    <div data-src-pane="paste">{% include "components/field.html" with field=form.description_text %}</div>
+    <div data-src-pane="upload" hidden>
+      <div class="field {% if form.source_file.errors %}has-error{% endif %}">
+        <label class="dropzone" for="{{ form.source_file.id_for_label }}">
+          <span class="empty-icon" style="width:52px;height:52px">{% icon 'upload' 24 %}</span>
+          <strong>{% translate "Drop the JD file here or click to choose" %}</strong>
+          <span class="xs subtle">{{ form.source_file.help_text }}</span>
+          <span class="small bold" data-file-name></span>
+          <input type="file" name="source_file" id="{{ form.source_file.id_for_label }}" accept=".pdf,.docx,.txt">
+        </label>
+        {{ form.source_file.errors }}
+      </div>
+      {% if jd.source_file_path %}<p class="xs subtle">{% translate "A file is already on record. Uploading a new one replaces the text." %}</p>{% endif %}
+    </div>
+  </div>
+  <aside class="stack">
+    <div class="card card-glow ai-glow">
+      <div class="row" style="gap:10px"><span class="kpi-icon">{% icon 'sparkles' 18 %}</span><h3 style="margin:0">{% translate "What happens next" %}</h3></div>
+      <ol class="hr-steps small muted">
+        <li>{% translate "We read the text and extract skills, marking each core or nice to have." %}</li>
+        <li>{% translate "You review the skills, weights and expected years." %}</li>
+        <li>{% translate "Open the JD to start adding candidates and matching resumes." %}</li>
+      </ol>
+    </div>
+    <div class="card stack-sm">
+      <button class="btn btn-primary btn-block btn-lg" type="submit"><span class="spinner"></span> {% icon 'sparkles' 16 %} {% if creating %}{% translate "Save and extract skills" %}{% else %}{% translate "Save changes" %}{% endif %}</button>
+      <a class="btn btn-ghost btn-block" href="{% if creating %}{% url 'hiring:jd_list' %}{% else %}{% url 'hiring:jd_detail' jd.pk %}{% endif %}">{% translate "Cancel" %}</a>
+    </div>
+  </aside>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hiring.js' %}" defer></script>{% endblock %}

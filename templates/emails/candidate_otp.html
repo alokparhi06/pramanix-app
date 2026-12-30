@@ -1,0 +1,2 @@
+{% extends "emails/base_email.html" %}
+{% block content %}<p>{% translate "Your Pramanix sign-in code is" %}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;font-family:Consolas,monospace">{{ code }}</p><p style="color:#7b8199;font-size:13px">{% blocktranslate %}It expires in {{ minutes }} minutes. Never share this code.{% endblocktranslate %}</p>{% endblock %}

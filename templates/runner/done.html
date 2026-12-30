@@ -1,0 +1,27 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "Submitted" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}"><link rel="stylesheet" href="{% static 'css/runner.css' %}"><style>:root{--brand: {{ org.brand_color }};}</style>{% endblock %}
+{% block content %}
+<section class="done-card card center animate-in" aria-labelledby="done-h">
+  <div class="done-burst" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <svg class="done-check" viewBox="0 0 52 52" width="88" height="88"><circle cx="26" cy="26" r="24" fill="none"/><path fill="none" d="M15 27l7 7 15-16"/></svg>
+  </div>
+  <h1 id="done-h">{% translate "Your test is submitted" %}</h1>
+  <p class="muted">{% blocktranslate with org=org.org_name %}Thank you. {{ org }} has received your answers.{% endblocktranslate %}</p>
+  {% if attempt.submit_reason == "timeout" %}<div class="alert alert-info">{% icon 'clock' %} <div>{% translate "Time ran out, so your answers were submitted automatically." %}</div></div>
+  {% elif attempt.submit_reason == "focus_limit" %}<div class="alert alert-warning">{% icon 'alert-triangle' %} <div>{% translate "The test was submitted automatically because the test window was left too many times." %}</div></div>
+  {% elif attempt.submit_reason == "superseded" %}<div class="alert alert-info">{% icon 'info' %} <div>{% translate "The organisation replaced this link, so this attempt was closed." %}</div></div>{% endif %}
+  <dl class="done-facts">
+    <div><dt>{% translate "Assessment" %}</dt><dd>{{ assessment.title }}</dd></div>
+    {% if attempt.submitted_at %}<div><dt>{% translate "Submitted" %}</dt><dd>{{ attempt.submitted_at|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
+  </dl>
+  <div class="row" style="justify-content:center">
+    {% if report_allowed %}<a class="btn btn-primary" href="{{ report_url }}">{% icon 'award' 16 %} {% translate "View my report" %}</a>{% endif %}
+    <a class="btn btn-soft" href="{% url 'candidate:home' %}">{% icon 'home' 16 %} {% translate "My assessments" %}</a>
+  </div>
+  {% if not report_allowed %}<p class="small subtle">{% translate "The organisation will contact you about next steps." %}</p>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script>try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}</script>{% endblock %}

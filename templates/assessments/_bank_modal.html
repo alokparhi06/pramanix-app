@@ -1,0 +1,40 @@
+{% load assess_ui %}
+<div class="modal-body">
+  <div class="row-between" style="margin-bottom:12px">
+    <h3 style="margin:0">{% if mode == "replace" %}{% translate "Replace from the bank" %}{% else %}{% translate "Add from the bank" %}{% endif %}</h3>
+    <button class="btn btn-ghost btn-icon btn-sm" type="button" data-close-modal aria-label="{% translate 'Close' %}">{% icon 'x' 16 %}</button>
+  </div>
+  {% if item %}<p class="small muted" style="margin-top:-6px">{% blocktranslate with t=item.question.text|truncatechars:90 %}Replacing: “{{ t }}”{% endblocktranslate %}</p>{% endif %}
+  <form class="filter-bar" hx-get="{% url 'assessments:bank_search' a.pk %}" hx-target="#bank-modal-body" hx-trigger="submit, change from:select, keyup changed delay:350ms from:input[type=search]">
+    <input type="hidden" name="mode" value="{{ mode }}">{% if item %}<input type="hidden" name="item" value="{{ item.pk }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search question text…' %}" aria-label="{% translate 'Search' %}">
+    <select name="skill" aria-label="{% translate 'Skill' %}"><option value="">{% translate "Any skill" %}</option>{% for s in skills %}<option value="{{ s }}" {% if s == skill %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <select name="difficulty" aria-label="{% translate 'Difficulty' %}"><option value="">{% translate "Any difficulty" %}</option>
+      <option value="easy" {% if difficulty == "easy" %}selected{% endif %}>{% translate "Easy" %}</option>
+      <option value="medium" {% if difficulty == "medium" %}selected{% endif %}>{% translate "Medium" %}</option>
+      <option value="hard" {% if difficulty == "hard" %}selected{% endif %}>{% translate "Hard" %}</option></select>
+    <select name="type" aria-label="{% translate 'Type' %}"><option value="">{% translate "Any type" %}</option>
+      <option value="mcq_single" {% if type == "mcq_single" %}selected{% endif %}>{% translate "Single choice" %}</option>
+      <option value="mcq_multi" {% if type == "mcq_multi" %}selected{% endif %}>{% translate "Multiple choice" %}</option>
+      <option value="true_false" {% if type == "true_false" %}selected{% endif %}>{% translate "True / False" %}</option>
+      <option value="coding" {% if type == "coding" %}selected{% endif %}>{% translate "Coding" %}</option></select>
+  </form>
+  <div class="bank-results stagger">
+    {% for r in results %}
+    <div class="bank-hit">
+      <div>
+        <div class="q-meta" style="margin-bottom:4px"><span class="chip xs">{{ r.skill_name }}</span>{% badge r.difficulty %}
+          {% if r.type == "coding" %}<span class="badge badge-info">{% translate "Coding" %}</span>{% endif %}
+          {% with pv=r|pvalue_pct %}<span class="xs subtle">{% if pv != None %}{% blocktranslate with p=pv n=r.times_served %}{{ p }}% correct · {{ n }} served{% endblocktranslate %}{% else %}{% translate "Not served yet" %}{% endif %}</span>{% endwith %}</div>
+        <div class="small">{% if r.title %}<b>{{ r.title }}</b> — {% endif %}{{ r.text|truncatechars:180 }}</div>
+      </div>
+      <form {% if mode == "replace" %}hx-post="{% url 'assessments:item_replace' a.pk item.pk %}"{% else %}hx-post="{% url 'assessments:bank_add' a.pk %}"{% endif %} hx-target="#paper" hx-swap="innerHTML">
+        <input type="hidden" name="question" value="{{ r.pk }}">
+        <button class="btn btn-soft btn-sm" type="submit"><span class="spinner"></span>{% if mode == "replace" %}{% icon 'refresh' 14 %} {% translate "Use this" %}{% else %}{% icon 'plus' 14 %} {% translate "Add" %}{% endif %}</button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="empty"><div class="empty-icon">{% icon 'layers' 26 %}</div><p class="small">{% translate "No approved bank questions match. Questions enter the bank when a paper is approved." %}</p></div>
+    {% endfor %}
+  </div>
+</div>

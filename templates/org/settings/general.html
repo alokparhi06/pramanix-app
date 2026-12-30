@@ -1,0 +1,73 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start" data-general-grid>
+    <div class="card settings-card stack">
+      <div class="card-head"><h3>{% translate "General & branding" %}</h3></div>
+      <p class="section-intro">{% translate "Your branding appears on HR reports, candidate reports, the test header and emails." %}</p>
+      {% include "components/field.html" with field=form.display_name %}
+
+      <div class="field{% if form.brand_color.errors %} has-error{% endif %}">
+        <label for="{{ form.brand_color.id_for_label }}">{{ form.brand_color.label }}</label>
+        <div class="color-row">
+          {{ form.brand_color }}
+          <input type="text" value="{{ form.brand_color.value|upper }}" data-brand-hex aria-label="{% translate 'Hex colour' %}" maxlength="7">
+          <div class="swatches">
+            <button type="button" class="swatch" style="background:#5B5BF6" data-swatch="#5B5BF6" aria-label="#5B5BF6"></button>
+            <button type="button" class="swatch" style="background:#2563EB" data-swatch="#2563EB" aria-label="#2563EB"></button>
+            <button type="button" class="swatch" style="background:#0EA5E9" data-swatch="#0EA5E9" aria-label="#0EA5E9"></button>
+            <button type="button" class="swatch" style="background:#0D9488" data-swatch="#0D9488" aria-label="#0D9488"></button>
+            <button type="button" class="swatch" style="background:#16A34A" data-swatch="#16A34A" aria-label="#16A34A"></button>
+            <button type="button" class="swatch" style="background:#D97706" data-swatch="#D97706" aria-label="#D97706"></button>
+            <button type="button" class="swatch" style="background:#DC2626" data-swatch="#DC2626" aria-label="#DC2626"></button>
+            <button type="button" class="swatch" style="background:#DB2777" data-swatch="#DB2777" aria-label="#DB2777"></button>
+            <button type="button" class="swatch" style="background:#7C3AED" data-swatch="#7C3AED" aria-label="#7C3AED"></button>
+            <button type="button" class="swatch" style="background:#111827" data-swatch="#111827" aria-label="#111827"></button>
+          </div>
+        </div>
+        {{ form.brand_color.errors }}
+      </div>
+
+      <div class="field{% if form.logo.errors %} has-error{% endif %}">
+        <label>{% translate "Logo" %} <span class="subtle xs">({% translate "optional" %})</span></label>
+        {% if org.logo_path %}
+        <div class="logo-current"><img src="{% url 'org:logo' %}?v={{ org.updated_at|date:'U' }}" alt="{% translate 'Current logo' %}">
+          <span class="grow xs subtle">{{ org.logo_path }}</span>
+          <label class="check small">{{ form.remove_logo }} {{ form.remove_logo.label }}</label></div>
+        {% endif %}
+        <label class="dropzone">
+          {% icon 'upload' 22 %}
+          <span class="bold small">{% translate "Drop a PNG or SVG here, or click to choose" %}</span>
+          <span class="xs subtle">{% translate "Up to 1 MB. SVGs with scripts or event handlers are rejected." %}</span>
+          <input type="file" name="logo" id="id_logo" accept=".png,.svg,image/png,image/svg+xml" hidden>
+          <span class="dz-files xs"></span>
+        </label>
+        {{ form.logo.errors }}
+      </div>
+      {% include "components/field.html" with field=form.report_footer %}
+      {% include "components/field.html" with field=form.hr_contact_email %}
+    </div>
+
+    <div class="card settings-card" style="position:sticky;top:calc(var(--topbar-h) + 16px)">
+      <div class="card-head"><h3>{% translate "Live preview" %}</h3>{% icon 'eye' 16 %}</div>
+      <div class="brand-preview" data-brand-preview>
+        <div class="pv-head">
+          <img data-pv-logo {% if org.logo_path %}src="{% url 'org:logo' %}?v={{ org.updated_at|date:'U' }}"{% else %}hidden{% endif %} alt="">
+          <span data-pv-name data-fallback="{{ org.org_name }}">{{ org.org_name }}</span>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn pv-btn">{% icon 'send' 16 %} {% translate "Send assessment" %}</button>
+          <button type="button" class="btn pv-soft">{% translate "Secondary" %}</button>
+        </div>
+        <div class="row" style="gap:8px"><span class="badge pv-badge">{% translate "Shortlisted" %}</span>
+          <a class="pv-link small" href="#" onclick="return false">{% translate "View report" %} →</a></div>
+        <div class="progress"><span style="width:68%;background:var(--pv)"></span></div>
+        <p class="xs subtle" style="margin:0">{{ org.report_footer|default:_("Your report footer appears here.") }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit"><span class="spinner"></span>{% icon 'check' 16 %} {% translate "Save changes" %}</button></div>
+</form>
+<style>@media (max-width:1100px){[data-general-grid]{grid-template-columns:1fr !important}}</style>
+{% endblock %}

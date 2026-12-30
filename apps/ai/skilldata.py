@@ -1,0 +1,110 @@
+"""Default skill master and aliases (seeded into public catalog_skills / catalog_skill_aliases).
+
+Also used by the fake AI provider as a keyword list when the catalog is empty (tests, fresh installs).
+"""
+from __future__ import annotations
+
+SKILLS: list[tuple[str, str]] = [
+    # Languages
+    ("Python", "Programming language"), ("Java", "Programming language"), ("JavaScript", "Programming language"),
+    ("TypeScript", "Programming language"), ("C#", "Programming language"), ("C++", "Programming language"),
+    ("C", "Programming language"), ("Go", "Programming language"), ("Rust", "Programming language"),
+    ("Kotlin", "Programming language"), ("Swift", "Programming language"), ("PHP", "Programming language"),
+    ("Ruby", "Programming language"), ("Scala", "Programming language"), ("R", "Programming language"),
+    ("Dart", "Programming language"), ("Perl", "Programming language"), ("Bash", "Programming language"),
+    ("PowerShell", "Programming language"), ("SQL", "Programming language"), ("Objective-C", "Programming language"),
+    ("MATLAB", "Programming language"), ("VB.NET", "Programming language"),
+    # Backend frameworks
+    (".NET", "Backend framework"), ("ASP.NET MVC", "Backend framework"), ("Entity Framework", "Backend framework"),
+    ("Django", "Backend framework"), ("Flask", "Backend framework"), ("FastAPI", "Backend framework"),
+    ("Spring Boot", "Backend framework"), ("Hibernate", "Backend framework"), ("Node.js", "Backend framework"),
+    ("Express", "Backend framework"), ("NestJS", "Backend framework"), ("Ruby on Rails", "Backend framework"),
+    ("Laravel", "Backend framework"), ("GraphQL", "Backend framework"), ("REST APIs", "Backend framework"),
+    ("gRPC", "Backend framework"), ("Microservices", "Architecture"), ("Celery", "Backend framework"),
+    # Frontend
+    ("React", "Frontend"), ("Angular", "Frontend"), ("Vue.js", "Frontend"), ("Next.js", "Frontend"),
+    ("Svelte", "Frontend"), ("HTML", "Frontend"), ("CSS", "Frontend"), ("Tailwind CSS", "Frontend"),
+    ("Redux", "Frontend"), ("jQuery", "Frontend"), ("Bootstrap", "Frontend"), ("Webpack", "Frontend"),
+    ("HTMX", "Frontend"), ("Sass", "Frontend"),
+    # Mobile
+    ("Android", "Mobile"), ("iOS", "Mobile"), ("React Native", "Mobile"), ("Flutter", "Mobile"),
+    ("Xamarin", "Mobile"), (".NET MAUI", "Mobile"),
+    # Data stores
+    ("PostgreSQL", "Database"), ("MySQL", "Database"), ("SQL Server", "Database"), ("Oracle Database", "Database"),
+    ("MongoDB", "Database"), ("Redis", "Database"), ("Elasticsearch", "Database"), ("Cassandra", "Database"),
+    ("DynamoDB", "Database"), ("SQLite", "Database"), ("Neo4j", "Database"), ("Snowflake", "Database"),
+    # Cloud & DevOps
+    ("AWS", "Cloud"), ("Azure", "Cloud"), ("Google Cloud", "Cloud"), ("Docker", "DevOps"), ("Kubernetes", "DevOps"),
+    ("Terraform", "DevOps"), ("Ansible", "DevOps"), ("Jenkins", "DevOps"), ("GitHub Actions", "DevOps"),
+    ("Azure DevOps", "DevOps"), ("GitLab CI", "DevOps"), ("CI/CD", "DevOps"), ("Linux", "DevOps"),
+    ("Nginx", "DevOps"), ("Helm", "DevOps"), ("Prometheus", "DevOps"), ("Grafana", "DevOps"), ("Git", "DevOps"),
+    ("Serverless", "Cloud"), ("Kafka", "Messaging"), ("RabbitMQ", "Messaging"),
+    # Data & AI
+    ("Machine Learning", "Data and AI"), ("Deep Learning", "Data and AI"), ("TensorFlow", "Data and AI"),
+    ("PyTorch", "Data and AI"), ("scikit-learn", "Data and AI"), ("Pandas", "Data and AI"), ("NumPy", "Data and AI"),
+    ("Data Analysis", "Data and AI"), ("Data Engineering", "Data and AI"), ("Apache Spark", "Data and AI"),
+    ("Airflow", "Data and AI"), ("Power BI", "Data and AI"), ("Tableau", "Data and AI"), ("Excel", "Data and AI"),
+    ("Statistics", "Data and AI"), ("NLP", "Data and AI"), ("Computer Vision", "Data and AI"),
+    ("LLMs", "Data and AI"), ("ETL", "Data and AI"), ("Hadoop", "Data and AI"),
+    # Testing & quality
+    ("Unit Testing", "Testing"), ("Selenium", "Testing"), ("Cypress", "Testing"), ("Playwright", "Testing"),
+    ("JUnit", "Testing"), ("pytest", "Testing"), ("Jest", "Testing"), ("Manual Testing", "Testing"),
+    ("Test Automation", "Testing"), ("Performance Testing", "Testing"), ("API Testing", "Testing"),
+    # Engineering practices
+    ("Data Structures", "Computer science"), ("Algorithms", "Computer science"), ("System Design", "Architecture"),
+    ("Object-Oriented Programming", "Computer science"), ("Design Patterns", "Architecture"),
+    ("Multithreading", "Computer science"), ("Networking", "Computer science"), ("Security", "Security"),
+    ("OAuth", "Security"), ("Cryptography", "Security"), ("Agile", "Process"), ("Scrum", "Process"),
+    ("Jira", "Process"), ("DevOps", "DevOps"), ("SAP", "Enterprise"), ("Salesforce", "Enterprise"),
+    ("UI/UX Design", "Design"), ("Figma", "Design"), ("Business Analysis", "Business"),
+    ("Product Management", "Business"), ("Project Management", "Business"), ("Digital Marketing", "Business"),
+    ("SEO", "Business"), ("Accounting", "Business"), ("Sales", "Business"), ("Customer Support", "Business"),
+    # Soft skills
+    ("Communication", "Soft skill"), ("Teamwork", "Soft skill"), ("Leadership", "Soft skill"),
+    ("Problem Solving", "Soft skill"), ("Critical Thinking", "Soft skill"), ("Time Management", "Soft skill"),
+    ("Stakeholder Management", "Soft skill"), ("Mentoring", "Soft skill"), ("Negotiation", "Soft skill"),
+    ("Adaptability", "Soft skill"), ("Attention to Detail", "Soft skill"), ("Presentation", "Soft skill"),
+]
+
+ALIASES: dict[str, str] = {
+    ".NET Core": ".NET", "dotnet": ".NET", "dot net": ".NET", "ASP.NET": ".NET", "ASP.NET Core": ".NET",
+    ".NET Framework": ".NET", "net core": ".NET", "dotnet core": ".NET",
+    "C Sharp": "C#", "csharp": "C#", "c-sharp": "C#",
+    "JS": "JavaScript", "ECMAScript": "JavaScript", "ES6": "JavaScript", "Javascript": "JavaScript",
+    "TS": "TypeScript", "Node": "Node.js", "NodeJS": "Node.js", "Node JS": "Node.js", "ExpressJS": "Express",
+    "Express.js": "Express", "Nest.js": "NestJS",
+    "ReactJS": "React", "React.js": "React", "React JS": "React", "AngularJS": "Angular", "Angular 2+": "Angular",
+    "Vue": "Vue.js", "VueJS": "Vue.js", "NextJS": "Next.js", "Tailwind": "Tailwind CSS", "HTML5": "HTML",
+    "CSS3": "CSS", "SCSS": "Sass",
+    "k8s": "Kubernetes", "K8S": "Kubernetes", "Postgres": "PostgreSQL", "Postgresql": "PostgreSQL", "psql": "PostgreSQL",
+    "MSSQL": "SQL Server", "MS SQL": "SQL Server", "Microsoft SQL Server": "SQL Server", "T-SQL": "SQL Server",
+    "Mongo": "MongoDB", "Elastic": "Elasticsearch", "Oracle": "Oracle Database",
+    "PL/SQL": "Oracle Database",
+    "Amazon Web Services": "AWS", "GCP": "Google Cloud", "Google Cloud Platform": "Google Cloud",
+    "Microsoft Azure": "Azure", "Golang": "Go", "Py": "Python", "Python3": "Python", "Python 3": "Python",
+    "Java 8": "Java", "J2EE": "Java", "Java EE": "Java", "Spring": "Spring Boot", "SpringBoot": "Spring Boot",
+    "RoR": "Ruby on Rails", "Rails": "Ruby on Rails", "Django REST Framework": "Django", "DRF": "Django",
+    "EF Core": "Entity Framework", "EF": "Entity Framework", "MVC": "ASP.NET MVC",
+    "REST": "REST APIs", "RESTful": "REST APIs", "RESTful APIs": "REST APIs", "REST API": "REST APIs",
+    "Web API": "REST APIs", "Web APIs": "REST APIs",
+    "ML": "Machine Learning", "DL": "Deep Learning", "sklearn": "scikit-learn", "Scikit Learn": "scikit-learn",
+    "Spark": "Apache Spark", "PySpark": "Apache Spark", "Apache Airflow": "Airflow", "PowerBI": "Power BI",
+    "MS Excel": "Excel", "Microsoft Excel": "Excel", "Natural Language Processing": "NLP",
+    "Large Language Models": "LLMs", "LLM": "LLMs", "GenAI": "LLMs", "Generative AI": "LLMs",
+    "CI CD": "CI/CD", "CICD": "CI/CD", "Continuous Integration": "CI/CD", "GitHub": "Git", "GitLab": "Git",
+    "Shell": "Bash", "Shell Scripting": "Bash", "Unix": "Linux", "Ubuntu": "Linux",
+    "OOP": "Object-Oriented Programming", "OOPS": "Object-Oriented Programming", "OOPs": "Object-Oriented Programming",
+    "DSA": "Data Structures", "Data Structures and Algorithms": "Data Structures",
+    "Threading": "Multithreading", "Concurrency": "Multithreading", "TCP/IP": "Networking",
+    "Application Security": "Security", "Cyber Security": "Security", "Cybersecurity": "Security", "OWASP": "Security",
+    "OAuth2": "OAuth", "OAuth 2.0": "OAuth", "OpenID Connect": "OAuth", "Kanban": "Agile",
+    "QA": "Manual Testing", "Automation Testing": "Test Automation", "Unit Tests": "Unit Testing", "TDD": "Unit Testing",
+    "Load Testing": "Performance Testing", "JMeter": "Performance Testing", "Postman": "API Testing",
+    "UX": "UI/UX Design", "UI Design": "UI/UX Design", "UX Design": "UI/UX Design",
+    "Verbal Communication": "Communication", "Written Communication": "Communication",
+    "Communication Skills": "Communication", "Team Player": "Teamwork", "Collaboration": "Teamwork",
+    "Team Leadership": "Leadership", "People Management": "Leadership", "Analytical Skills": "Problem Solving",
+    "Kafka Streams": "Kafka", "Apache Kafka": "Kafka", "GitHub CI": "GitHub Actions", "AWS Lambda": "Serverless",
+    "Azure Functions": "Serverless", "Microservice": "Microservices", "Microservices Architecture": "Microservices",
+    "Xcode": "iOS", "SwiftUI": "iOS", "Jetpack Compose": "Android", "MAUI": ".NET MAUI",
+}

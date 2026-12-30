@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if live %}{% blocktranslate with n=s.candidate_name %}{{ n }} — verified result{% endblocktranslate %}{% else %}{% translate "Verified report" %}{% endif %}{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="stylesheet" href="{% static 'css/candidate.css' %}">
+{% if live %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pramanix">
+<meta property="og:title" content="{% blocktranslate with n=s.candidate_name b=s.band|capfirst t=s.assessment_title %}{{ n }}: {{ b }} in {{ t }}{% endblocktranslate %}">
+<meta property="og:description" content="{% blocktranslate with o=s.org_name d=s.date v=s.verification_id %}Verified assessment by {{ o }} on {{ d }}. Verification ID {{ v }}.{% endblocktranslate %}">
+<meta property="og:url" content="{{ url }}">
+{% if og_image %}<meta property="og:image" content="{{ og_image }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="627"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{{ og_image }}">{% endif %}
+{% endif %}
+{% endblock %}
+{% block body %}
+<header class="cand-top">
+  <span class="brand" style="padding:0"><span class="brand-mark">{% icon 'shield-check' 20 %}</span><span>Pramanix</span></span>
+  <div class="row" style="gap:6px">{% include "candidate/_lang_switch.html" %}<button class="btn btn-ghost btn-icon" data-theme-toggle aria-label="{% translate 'Toggle theme' %}">{% icon 'moon' %}</button></div>
+</header>
+<main class="cand-main animate-in">
+{% if limited %}
+  <div class="card empty cand-narrow"><div class="empty-icon">{% icon 'clock' 28 %}</div><h1 style="font-size:1.3rem">{% translate "Too many requests" %}</h1><p class="muted">{% translate "Please wait a minute and try again." %}</p></div>
+{% elif missing %}
+  <div class="card empty cand-narrow"><div class="empty-icon">{% icon 'x-circle' 28 %}</div><h1 style="font-size:1.3rem">{% translate "Report not found" %}</h1><p class="muted">{% translate "Check the link and try again." %}</p></div>
+{% elif not live %}
+  <div class="card empty cand-narrow"><div class="empty-icon">{% icon 'lock' 28 %}</div><h1 style="font-size:1.3rem">{% translate "This link is no longer active" %}</h1><p class="muted">{% translate "The candidate or the organisation has turned off this public report." %}</p></div>
+{% else %}
+  <article class="report-card card verify-card" style="--brand: {{ s.brand_color }}">
+    <div class="verify-seal" aria-hidden="true">{% icon 'check-circle' 22 %} {% translate "Verified by Pramanix" %}</div>
+    <header class="report-head">
+      <div>
+        <p class="cand-eyebrow">{{ s.org_name }}</p>
+        <h1>{{ s.candidate_name }}</h1>
+        <p class="muted">{{ s.assessment_title }}{% if s.role_title %} · {{ s.role_title }}{% endif %}</p>
+      </div>
+      <div class="report-score">
+        {% if s.percentage is not None %}{% score_ring s.percentage 120 _("Score") %}{% endif %}
+        {% badge s.band %}
+      </div>
+    </header>
+    <section aria-labelledby="vskills">
+      <h2 id="vskills" class="h3">{% translate "Skills" %}</h2>
+      <ul class="report-skills stagger" role="list">
+        {% for k in s.skills %}<li><span class="grow">{{ k.name }}</span>{% if k.pct is not None %}<span class="meter" aria-hidden="true"><span style="width:{{ k.pct }}%"></span></span><span class="mono small">{{ k.pct }}%</span>{% endif %}{% badge k.band %}</li>{% endfor %}
+      </ul>
+    </section>
+    <footer class="report-foot">
+      <span>{% icon 'clock' 15 %} {{ s.date }}</span>
+      <span>{% icon 'shield-check' 15 %} {% translate "Verification ID" %} <strong class="mono">{{ s.verification_id }}</strong></span>
+    </footer>
+  </article>
+  <p class="xs subtle center" style="margin-top:16px">{% translate "This page shows only the result fields the candidate chose to share. Questions, answers and recruiter notes are never public." %}</p>
+{% endif %}
+</main>
+{% endblock %}

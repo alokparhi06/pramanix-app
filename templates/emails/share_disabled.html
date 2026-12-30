@@ -1,0 +1,6 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p>{% if name %}{% blocktranslate %}Hi {{ name }},{% endblocktranslate %}{% else %}{% translate "Hello," %}{% endif %}</p>
+<p>{% blocktranslate %}{{ org_name }} has turned off candidate reports. The share links you created for reports from {{ org_name }} no longer work, and people who open them will see that the report is unavailable.{% endblocktranslate %}</p>
+<p style="color:#7b8199;font-size:13px">{% translate "Your results are not affected. You do not need to do anything." %}</p>
+{% endblock %}

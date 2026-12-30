@@ -1,0 +1,18 @@
+{% extends "layouts/staff.html" %}{% load static %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/assessments.css' %}">{% block extra_head %}{% endblock %}{% endblock %}
+{% block scripts %}
+<script>
+window.PMX_ASSESS_I18N = {
+  l1: "{{ _('Browser events: fullscreen exits, tab switches, blocked copy and paste.')|escapejs }}",
+  l2: "{{ _('Webcam photos about every {n} seconds.')|escapejs }}",
+  mic: "{{ _('Microphone sound level (no recording is kept).')|escapejs }}",
+  l3: "{{ _('Screen sharing status for the whole test.')|escapejs }}",
+  l4: "{{ _('Answer timing per question.')|escapejs }}",
+  none: "{{ _('No proctoring data is captured.')|escapejs }}",
+  expired: "{{ _('expired')|escapejs }}",
+  left: "{{ _('{t} left')|escapejs }}"
+};
+</script>
+<script src="{% static 'js/assessments.js' %}" defer></script>
+{% block extra_scripts %}{% endblock %}
+{% endblock %}

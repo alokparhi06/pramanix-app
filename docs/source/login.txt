@@ -1,0 +1,326 @@
+﻿
+PRAMANIX
+Login & Authentication\nDeveloper Implementation Specification
+User Stories · Controllers · API Contract · Database Mapping
+Pramanix Phase 1 | Source baseline: Functional PRD v3 and Database Design v1.2 | 14 November 2026
+Document purpose
+ | Implementation rule
+ | Use this document as a coding prompt/specification for the Login & Authentication module.
+ | Implement the source-defined behaviour first. Do not silently add new product behaviour.
+ | API names and routes below are proposed implementation names.
+ | The PRD defines functional requirements and API conventions, but does not prescribe exact authentication route names.
+ | Database mappings are taken from Database Design v1.2.
+ | Do not create or assume database tables/columns that are not listed below without an approved schema change.
+ | 
+1. Instructions for the developer / AI coding agent
+Inspect the existing solution and follow its established naming, layering, dependency injection, error handling and test conventions. Do not scaffold a second competing architecture.
+Build the authentication module in ASP.NET Core Web API using the existing .NET and EF Core versions configured by the repository.
+Use PostgreSQL 16 and the two database contexts: PlatformDbContext for pmx_platform and ClientDbContext for the resolved organisation database.
+Keep tenant resolution, authentication and authorisation server-side. Never trust an organisation id, role, database name or connection string supplied by the browser.
+Use DTOs for requests and responses. Never return password hashes, OTP hashes, encrypted tenant credentials, MFA secrets or refresh-token hashes.
+Use UTC timestamps and the schema naming conventions: snake_case tables/columns, UUID keys, timestamptz UTC and citext emails.
+Write unit and integration tests for happy paths, invalid credentials, tenant isolation, account lockout, token expiry/revocation and inactive accounts.
+If the source does not define a required detail, mark it as an open decision. Do not invent a production rule or silently add columns.
+2. Scope and identity types
+Identity
+ | Login location / method
+ | Database
+ | Phase 1 handling
+ | Org Admin / HR
+ | Organisation subdomain; email + password
+ | That organisation’s client DB
+ | In scope; staff API uses Staff policy.
+ | Candidate
+ | Global candidate portal; email + 6-digit OTP
+ | Platform DB
+ | In scope; candidate can access own identity and invitation index.
+ | PraAmit operator
+ | Platform operator identity; platform console
+ | Platform DB: platform_users
+ | Platform console is later; Phase 1 tenant and staff provisioning is via CLI. Do not build a public operator signup/login screen unless separately approved.
+ | 
+No self-signup page or endpoint in Phase 1. PraAmit provisions tenants and staff users through CLI and hands over credentials. This is a PRD v3 baseline requirement.
+3. Controller plan and endpoint ownership
+Recommended controller count for this module: 3 controllers in the Phase 1 HTTP API. The platform operator user is not exposed as a Phase 1 public controller because the PRD says platform operations run through CLI.
+Controller
+ | Responsibility
+ | Proposed routes
+ | StaffAuthController
+ | Staff login, current user, password change, refresh and logout.
+ | POST /api/v1/auth/staff/login; POST /api/v1/auth/staff/refresh; POST /api/v1/auth/staff/logout; GET /api/v1/auth/staff/me; POST /api/v1/auth/staff/change-password
+ | StaffPasswordController
+ | Forgot/reset password flows for organisation staff.
+ | POST /api/v1/auth/staff/forgot-password; POST /api/v1/auth/staff/reset-password
+ | CandidateAuthController
+ | Candidate OTP request/verification, refresh and logout.
+ | POST /api/v1/auth/candidate/request-otp; POST /api/v1/auth/candidate/verify-otp; POST /api/v1/auth/candidate/refresh; POST /api/v1/auth/candidate/logout; GET /api/v1/auth/candidate/me
+ | 
+Endpoint route names are proposed. Keep route grouping consistent with the existing API. If the project already has a route convention, adapt names without changing the required behaviour.
+3.1 Non-controller components required
+Component
+ | Purpose
+ | TenantResolutionMiddleware / TenantResolver
+ | Resolve tenant from the organisation subdomain/host before creating ClientDbContext.
+ | TenantRegistryService
+ | Read organisations and tenant_registry from PlatformDbContext; validate tenant status and resolve DB routing data.
+ | ClientDbContextFactory
+ | Create a client context only after a valid tenant has been resolved; decrypt DB credentials server-side.
+ | PasswordHasher
+ | Argon2 password hash verification and creation.
+ | TokenService
+ | Issue/validate access tokens and refresh tokens; refresh token material is stored only as a hash where persistence exists.
+ | OtpService
+ | Generate, hash, expire and validate candidate OTPs; send only when candidate has an invitation.
+ | StaffAuthorizationHandler / policies
+ | Enforce Staff policy and role-based access for Org Admin and HR.
+ | AuthenticationAuditService
+ | Write staff events to client audit_log; platform events/cross-company reads to platform_audit.
+ | 
+4. Database architecture and exact mappings
+The database design uses one platform database (pmx_platform) and one database per organisation (pmx_org_<slug>). Tenant routing information is stored in the platform database. Org Admin and HR users are stored in their own client database; candidate identity and OTP are global platform data.
+Context / DB
+ | Table
+ | Relevant columns from source
+ | Use in authentication
+ | PlatformDbContext / pmx_platform
+ | organisations
+ | id, name, slug, status
+ | Resolve tenant by slug; status must be active before staff login. Organisation id is the JWT org claim.
+ | PlatformDbContext / pmx_platform
+ | tenant_registry
+ | org_id, db_name, db_role, db_password_enc, schema_version, last_migrated_at, storage_bucket
+ | Resolve client database and dedicated DB role. db_password_enc is AES-GCM encrypted; decrypt only server-side.
+ | ClientDbContext / pmx_org_<slug>
+ | users
+ | id, email, name, role, password_hash, status, failed_logins, locked_until, invited_at, last_login_at, created_at, updated_at
+ | Staff identity and credential verification. role values: org_admin or hr. status values: invited, active, deactivated.
+ | PlatformDbContext / pmx_platform
+ | candidates
+ | id, email, name, phone, status, deleted_at, created_at, updated_at
+ | Global candidate identity. email is unique. Candidate status includes active, deletion_requested, deleted.
+ | PlatformDbContext / pmx_platform
+ | candidate_otps
+ | id, email, code_hash, expires_at, attempts, locked_until, created_at
+ | Hashed 6-digit OTP; 10-minute expiry; five wrong attempts cause 15-minute lock.
+ | PlatformDbContext / pmx_platform
+ | candidate_sessions
+ | id, candidate_id, refresh_token_hash, expires_at, user_agent, ip, revoked_at
+ | Candidate refresh-token persistence and revocation; refresh lifetime 7 days.
+ | ClientDbContext / pmx_org_<slug>
+ | audit_log
+ | Staff action audit table (exact column list not repeated in this spec).
+ | Record staff authentication/security events using the existing table schema.
+ | PlatformDbContext / pmx_platform
+ | platform_audit
+ | id, actor_type, actor_id, action, org_id, detail, ip, created_at
+ | Platform-owner actions and cross-tenant reads; not a substitute for client staff audit.
+ | 
+4.1 Important database facts
+Client users table does not have org_id. The client database itself is the tenant boundary.
+The database design specifies a separate PostgreSQL login role per client database. The API resolves the correct database using tenant_registry; do not use browser-provided DB connection details.
+Passwords are stored as Argon2 hashes. OTPs, invite/link tokens and refresh tokens are stored only as hashes.
+The candidate invitation index is platform-side and is the candidate home list source; candidate home must not open every client database.
+The platform_users table is separate from client users. It has email, password_hash, role (owner/support), mfa_secret_enc, is_active and last_login_at. Platform console is not part of the Phase 1 user-facing login scope.
+The schema shown in the source does not define a staff refresh-token/session table, staff password-reset-token table or a dedicated must_change_password / temporary-password-expiry column. See Open Decisions.
+5. Authentication workflows
+5.1 Staff email/password login
+Read the organisation slug from the trusted request host/subdomain.
+Look up organisations by slug in PlatformDbContext. Reject unknown tenant and any status other than active.
+Use tenant_registry to resolve the client DB and dedicated DB credentials. Decrypt db_password_enc on the server only.
+Create ClientDbContext for that tenant and find users by case-insensitive email.
+Reject unknown user, status other than active, or locked_until in the future. Avoid responses that disclose whether an email exists.
+Verify password_hash using Argon2. On failure, increment failed_logins and apply the PRD rule: five wrong passwords lock the account for 15 minutes. On success, reset failed_logins and update last_login_at.
+Issue 15-minute access token and 8-hour refresh token. Include stable user id, role and organisation id (org claim) in the access token. Never accept org claim from the request body.
+Apply Staff policy on staff endpoints. A role change, deactivation or password change must invalidate access on the next request, as required by ACC-06.
+5.2 First login / temporary password
+PraAmit creates staff users via CLI. ACC-02 says a temporary password is generated, shown once and valid for 24 hours.
+On first sign-in or after reset, user must set a new password before doing anything else.
+Password policy from ACC-04: 10+ characters, includes a digit, and must not be the email.
+The database schema currently has password_hash and invited_at but no explicit temporary-password expiry or must-change flag. Implement only after an approved schema decision or use an explicitly approved secure mechanism.
+5.3 Forgot / reset staff password
+Forgot password sends a one-time link valid for 30 minutes (ACC-05).
+The API must return a generic response regardless of whether the email exists, to prevent account enumeration.
+Reset link must be single-use and securely hashed at rest. The current DB design does not list a password-reset-token table; do not store a raw reset token or invent a schema without approval.
+After reset, require a new password on next sign-in / before any protected action as specified by ACC-04. Invalidate existing sessions/tokens on the next request (ACC-06).
+5.4 Candidate email OTP login
+Accept candidate email and look up platform candidates / candidate invitation index.
+Send a 6-digit OTP only if that email has an invitation. The on-screen response must be identical whether an invitation exists or not (ACC-07).
+Store only code_hash in candidate_otps. OTP expires after 10 minutes. Track attempts; five wrong codes lock for 15 minutes.
+On successful verification, issue candidate access token and persist refresh-token hash in candidate_sessions for 7 days.
+Candidate can access only their own candidate identity, sessions and invitation index. Never trust candidate_id supplied by the browser when determining identity.
+6. User stories with controller, API and database mapping
+AUTH-001 — Access organisation login page
+User story: As an Org Admin or HR user, I want to access my organisation login page so that I sign in within the correct tenant.
+Controller / component: TenantResolutionMiddleware; StaffAuthController (login route).
+API ownership: No API for rendering the page; login POST uses POST /api/v1/auth/staff/login.
+Database mapping: organisations(id, slug, status); tenant_registry(org_id, db_name, db_role, db_password_enc).
+Acceptance / implementation: Resolve slug from host; only active tenant proceeds. Unknown/suspended/non-active tenant is refused. Do not resolve tenant from an untrusted body field.
+AUTH-002 — Staff login using email and password
+User story: As an Org Admin or HR user, I want to sign in with email and password so that I can access my organisation workspace.
+Controller / component: StaffAuthController; TenantResolver; PasswordHasher; TokenService.
+API ownership: POST /api/v1/auth/staff/login; GET /api/v1/auth/staff/me.
+Database mapping: Client users: id, email, name, role, password_hash, status, failed_logins, locked_until, last_login_at. Platform organisations + tenant_registry for routing.
+Acceptance / implementation: Only active users in active tenant; Argon2 verify; 5 failures => 15-minute lock; update last_login_at; issue 15-minute access token and 8-hour refresh token.
+AUTH-003 — Role-based login authorization
+User story: As a signed-in staff user, I want access controlled by my role so that I can use only permitted features.
+Controller / component: StaffAuthController (claims issuance); Staff policy/authorization handlers; downstream controllers.
+API ownership: GET /api/v1/auth/staff/me; protected endpoints use Staff policy.
+Database mapping: Client users.role (org_admin/hr).
+Acceptance / implementation: Use role claim from server-loaded user record. Do not accept role from client. Enforce PRD role permissions in policies/services.
+AUTH-004 — First-time login and mandatory password change
+User story: As a newly provisioned staff user, I want to replace my temporary password so that my account is secure.
+Controller / component: StaffAuthController; StaffPasswordController; PasswordHasher.
+API ownership: POST /api/v1/auth/staff/change-password.
+Database mapping: Client users.password_hash, invited_at. Additional schema field/mechanism required for temporary password expiry and must-change state.
+Acceptance / implementation: 10+ chars, at least one digit, not the email. Must change before any other protected action. Temporary password valid 24 hours.
+AUTH-005 — Account lockout after failed login attempts
+User story: As a staff user, I want repeated failed sign-in attempts to be restricted so that my account is protected.
+Controller / component: StaffAuthController; lockout service.
+API ownership: POST /api/v1/auth/staff/login.
+Database mapping: Client users.failed_logins, locked_until.
+Acceptance / implementation: Five wrong passwords lock account for 15 minutes. Persist counter and lock timestamp. Return generic invalid-credentials/locked response without leaking user existence.
+AUTH-006 — Forgot password
+User story: As a staff user, I want to request a password reset link so that I can regain access.
+Controller / component: StaffPasswordController; email delivery service.
+API ownership: POST /api/v1/auth/staff/forgot-password; POST /api/v1/auth/staff/reset-password.
+Database mapping: Client users.password_hash. Password-reset token table/storage is not present in source schema; requires approved schema addition or design decision.
+Acceptance / implementation: One-time link valid 30 minutes; token hashed at rest; generic response; single use; reset invalidates prior sessions on next request.
+AUTH-007 — Staff session and token management
+User story: As a staff user, I want secure access and refresh token handling so that my session expires and can be revoked.
+Controller / component: StaffAuthController; TokenService; authentication middleware.
+API ownership: POST /api/v1/auth/staff/refresh; POST /api/v1/auth/staff/logout; GET /api/v1/auth/staff/me.
+Database mapping: Client users for status/role/password state. Staff refresh-token persistence table is not specified in source schema.
+Acceptance / implementation: Access token 15 minutes; refresh token 8 hours. Deactivation, password or role change ends access on next request. Persistence/revocation mechanism needs schema/design decision.
+AUTH-008 — Prevent login for inactive/deactivated users
+User story: As an administrator, I want deactivated users blocked so that they cannot access the organisation.
+Controller / component: StaffAuthController; Staff authorization middleware.
+API ownership: POST /api/v1/auth/staff/login; protected endpoints validate current user status.
+Database mapping: Client users.status (invited, active, deactivated).
+Acceptance / implementation: Only status=active can sign in. Existing access must stop on next request after deactivation.
+AUTH-009 — Candidate login using email OTP
+User story: As a candidate, I want to sign in using an email OTP so that I can access my assessments without a password.
+Controller / component: CandidateAuthController; OtpService; email service.
+API ownership: POST /api/v1/auth/candidate/request-otp; POST /api/v1/auth/candidate/verify-otp.
+Database mapping: Platform candidates(id,email,name,phone,status); candidate_invitation_index; candidate_otps(id,email,code_hash,expires_at,attempts,locked_until,created_at).
+Acceptance / implementation: Only send OTP if an invitation exists; same on-screen response either way. 6 digits; 10-minute expiry; hash only.
+AUTH-010 — Candidate OTP validation and lockout
+User story: As a candidate, I want OTP validation to enforce expiry and attempt limits so that login remains secure.
+Controller / component: CandidateAuthController; OtpService.
+API ownership: POST /api/v1/auth/candidate/verify-otp.
+Database mapping: Platform candidate_otps: code_hash, expires_at, attempts, locked_until.
+Acceptance / implementation: Reject expired/incorrect/locked OTP. Five wrong codes lock for 15 minutes. Never log or return OTP.
+AUTH-011 — Candidate session management
+User story: As a candidate, I want to keep and end my signed-in session securely so that I control access to my account.
+Controller / component: CandidateAuthController; TokenService.
+API ownership: POST /api/v1/auth/candidate/refresh; POST /api/v1/auth/candidate/logout; GET /api/v1/auth/candidate/me.
+Database mapping: Platform candidate_sessions(id,candidate_id,refresh_token_hash,expires_at,user_agent,ip,revoked_at); candidates.id/status.
+Acceptance / implementation: Refresh lifetime 7 days; store hash only; logout revokes the session; reject deleted/non-active candidate.
+AUTH-012 — No public staff registration
+User story: As the platform owner, I want staff accounts provisioned only by PraAmit so that unauthorised users cannot create organisation access.
+Controller / component: No public registration controller. CLI provisioning command/service only.
+API ownership: No POST /register or public create-user endpoint in Phase 1.
+Database mapping: Client users seeded by provisioning workflow; organisations and tenant_registry in platform DB.
+Acceptance / implementation: Do not implement self-signup or public staff registration. ACC-01 and ACC-02 define CLI provisioning.
+AUTH-013 — Maintain at least one active Org Admin
+User story: As an organisation, I want at least one active Org Admin at all times so that the tenant remains administrable.
+Controller / component: Enforcement belongs in user-management service/command; not a login endpoint.
+API ownership: No dedicated authentication endpoint. Apply guard to any future user deactivation/role-change operation.
+Database mapping: Client users.id, role, status.
+Acceptance / implementation: Block an operation that would leave zero active users with role=org_admin. Requirement ACC-08. HR user management screen is P2 per ACC-09.
+7. Proposed request / response DTOs
+DTO
+ | Suggested fields
+ | Rules
+ | StaffLoginRequest
+ | email, password
+ | Email required; password required; tenant comes from host, not request DTO.
+ | StaffLoginResponse
+ | accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user{id,name,email,role,organisationId}, mustChangePassword
+ | Never return password_hash. mustChangePassword requires approved persistence mechanism.
+ | RefreshTokenRequest
+ | refreshToken
+ | Validate token and current user/tenant status; do not trust org id in body.
+ | ChangeStaffPasswordRequest
+ | currentPassword, newPassword
+ | Apply ACC-04 policy; invalidate existing sessions/tokens.
+ | ForgotStaffPasswordRequest
+ | email
+ | Generic response irrespective of account existence.
+ | ResetStaffPasswordRequest
+ | token, newPassword
+ | One-time token; 30-minute validity; token hashed at rest.
+ | CandidateRequestOtp
+ | email
+ | Return same public message regardless of invitation existence.
+ | CandidateVerifyOtpRequest
+ | email, otp
+ | OTP exactly 6 digits; enforce expiry, attempts and lockout.
+ | CandidateAuthResponse
+ | accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, candidate{id,name,email}
+ | Return only the signed-in candidate’s own profile fields.
+ | 
+8. Security and API conventions
+Base path: /api/v1. JSON request/response. Use ProblemDetails for errors as specified by the PRD API conventions.
+Use HTTPS only. Never log passwords, OTPs, raw reset links, access tokens or refresh tokens.
+Password hashing: Argon2. OTPs and refresh tokens: hash at rest. Tenant DB passwords and LLM keys: AES-GCM encrypted with server master key.
+Candidate OTP: six digits, 10-minute validity, five incorrect attempts => 15-minute lock. Send only where an invitation exists; response body must be indistinguishable.
+Staff access token: 15 minutes; staff refresh: 8 hours. Candidate refresh: 7 days.
+Staff login requires active organisation and active user. Candidate login requires an eligible candidate/invitation. Enforce candidate ownership on every candidate endpoint.
+Staff actions are audited in client audit_log. Platform actions and cross-company reads are audited in platform_audit.
+Tenant guard: ClientDbContext cannot be created without a resolved tenant, and JWT organisation claim must match the resolved tenant.
+Use generic authentication errors to reduce account enumeration. Apply rate limiting to login, OTP request/verify, forgot-password and reset-password endpoints.
+9. Open decisions / schema gaps — do not silently invent
+Gap
+ | Why it matters
+ | Required decision
+ | Staff refresh token/session storage
+ | DB design documents staff token lifetime but does not list staff refresh-token table.
+ | Approve server-side session table/cache design, token rotation and revocation strategy.
+ | Temporary password expiry / must-change flag
+ | users table has password_hash and invited_at but no explicit expiry or must-change column.
+ | Approve columns (e.g. temporary_password_expires_at, must_change_password) or an alternate secure persisted design. Names are suggestions, not source schema.
+ | Password reset token persistence
+ | No password_reset_tokens table is listed.
+ | Approve table/columns or a secure token store with single-use semantics and expiry.
+ | Staff invalidation on role/password/deactivation
+ | ACC-06 requires access to end on next request.
+ | Choose revocation/version strategy and where state is stored; test access-token invalidation.
+ | Candidate OTP resend throttling
+ | Schema defines attempts, expiry and lockout but no resend counter/cooldown fields.
+ | Agree resend frequency and delivery abuse limits; may use rate limiter without changing schema.
+ | Platform operator authentication
+ | platform_users table contains MFA secret, but platform console is deferred and Phase 1 uses CLI.
+ | Keep CLI-only in Phase 1 unless scope is explicitly changed.
+ | 
+10. Suggested implementation order
+Create/verify PlatformDbContext entities and migrations for organisations, tenant_registry, candidates, candidate_otps and candidate_sessions.
+Create TenantResolver middleware and tests for unknown, inactive and active tenants.
+Create ClientDbContext factory and test tenant database isolation.
+Implement StaffAuthController login, Argon2 verification, failed-login lockout and JWT issuance.
+Implement staff authorization policies and current-user endpoint.
+Resolve and implement staff refresh persistence, password change, temporary password and password-reset schema decisions.
+Implement CandidateAuthController OTP request/verify, invitation eligibility, lockout and candidate sessions.
+Add logout/revocation, audit events, rate limits and security tests.
+Run integration tests against two separate tenant databases to prove one tenant cannot authenticate into or read another tenant.
+11. Definition of Done
+All 13 AUTH stories have automated tests for acceptance criteria.
+No public staff registration endpoint exists in Phase 1.
+Staff login is tenant-subdomain scoped and uses the tenant database user record.
+Candidate OTP authentication uses the platform database and only issues codes for eligible invitation holders.
+Passwords, OTPs and refresh tokens are never stored in plaintext.
+Five-attempt lockout and specified token/OTP lifetimes are verified by tests.
+Inactive tenant, inactive staff and deleted/non-active candidate access is rejected.
+Cross-tenant isolation tests pass; client DB context cannot be instantiated without a resolved tenant.
+All unresolved schema gaps have documented decisions before implementation is considered complete.
+12. Source alignment and traceability
+Source
+ | Relevant basis used
+ | Pramanix — Functional PRD v3 (Nov 12, 2026)
+ | Section 4 Roles and permissions; Section 6.3 Taking a test; Section 7.1 ACC-01 to ACC-10; API conventions and Phase 1 scope.
+ | Pramanix — Database Design v1.2 (Nov 14, 2026)
+ | Sections 1–5 database split; platform organisations/tenant_registry/candidates/candidate_otps/candidate_sessions; client users; Section 8 provisioning; Section 9 security.
+ | Pramanix full product prototype HTML
+ | Use only to align screen labels and login UI behaviour. It does not override the PRD or database schema. Confirm the exact prototype screen before implementing visual details.
+ | 
+Important: Controller names, route names and DTO names in this document are recommended implementation structure, not verbatim source requirements. Database table and column names above are source-derived. Proposed schema additions are explicitly identified as open decisions.
+

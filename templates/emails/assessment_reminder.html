@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p>{% blocktranslate with name=candidate_name %}Hi {{ name }},{% endblocktranslate %}</p>
+<p>{% blocktranslate with org=org_name %}A reminder that your assessment from {{ org }} has not been started yet and closes within 24 hours.{% endblocktranslate %}</p>
+{% include "emails/assessment_facts_partial.html" %}
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand_color|default:'#5b5bf6' }};color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">{% translate "Start assessment" %}</a></p>
+{% if hr_contact %}<p style="color:#7b8199;font-size:13px">{% blocktranslate with c=hr_contact %}Need more time? Contact {{ c }}.{% endblocktranslate %}</p>{% endif %}
+{% endblock %}

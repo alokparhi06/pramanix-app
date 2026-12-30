@@ -1,0 +1,30 @@
+<article class="card card-hover hr-app" id="app-{{ a.pk }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <div class="row" style="align-items:flex-start;gap:18px">
+    <div class="hr-app-ring">{% if a.match_score is not None %}{% score_ring a.match_score 84 _("match") %}{% else %}<span class="score-ring hr-ring-empty" style="width:84px;height:84px"><span class="xs subtle">{% if oc.parse_status == "pending" %}{% translate "Scanning" %}{% else %}{% translate "Not scored" %}{% endif %}</span></span>{% endif %}</div>
+    <div class="grow stack-sm">
+      <div class="row-between">
+        <div>
+          <a class="bold" href="{% url 'hiring:jd_detail' a.jd.pk %}">{{ a.jd.title }}</a> {% badge a.jd.status a.jd.get_status_display %}
+          <div class="xs subtle">{% translate "Added" %} {{ a.created_at|date:"d M Y" }}{% if a.status_changed_at %} · {% translate "status changed" %} {{ a.status_changed_at|timesince }} {% translate "ago" %}{% endif %}</div>
+        </div>
+        <div class="row" style="gap:6px">{% badge a.status a.get_status_display %}
+          <button type="button" class="btn btn-ghost btn-sm" data-status-open="{% url 'hiring:application_status' a.pk %}" data-status-who="{{ a.jd.title }}">{% icon 'flag' 14 %} {% translate "Status" %}</button>
+          <a class="btn btn-soft btn-sm" href="{{ a.create_url }}">{% icon 'sparkles' 14 %} {% translate "Create assessment" %}</a>
+        </div>
+      </div>
+      {% if a.status_note %}<div class="xs muted">“{{ a.status_note }}”</div>{% endif %}
+      {% if a.match_score is not None %}
+      <div class="hr-meters">
+        {% for p in a.parts %}
+        <div class="meter"><span class="muted">{{ p.label }}</span><div class="progress"><span style="width:{{ p.pct }}%"></span></div><span class="right bold xs">{{ p.points|floatformat:"-1" }}/{{ p.max }}</span></div>
+        {% endfor %}
+      </div>
+      <div class="chips">
+        {% for s in a.bd.matched %}<span class="chip chip-match">{% icon 'check' 12 %} {{ s.name|default:s }}</span>{% endfor %}
+        {% for s in a.bd.partial %}<span class="chip chip-partial">{{ s.name|default:s }}</span>{% endfor %}
+        {% for s in a.bd.missing %}<span class="chip chip-missing">{% icon 'x' 12 %} {{ s.name|default:s }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</article>

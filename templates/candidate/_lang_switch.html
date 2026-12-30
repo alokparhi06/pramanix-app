@@ -1,0 +1,12 @@
+<div class="dropdown">
+  <button class="btn btn-ghost btn-sm" type="button" data-dropdown aria-haspopup="true" aria-label="{% translate 'Change language' %}">{% icon 'globe' 16 %} {{ LANGUAGE_CODE|upper }}</button>
+  <div class="dropdown-menu cand-lang-menu" role="menu">
+    {% get_available_languages as langs %}
+    {% for code, name in langs %}
+    <form method="post" action="{% url 'set_language' %}">{% csrf_token %}
+      <input type="hidden" name="language" value="{{ code }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="dropdown-item{% if code == LANGUAGE_CODE %} is-current{% endif %}" type="submit" role="menuitem" lang="{{ code }}">{% get_language_info for code as li %}{{ li.name_local }}{% if li.name_local != li.name %} <span class="subtle xs">· {{ li.name }}</span>{% endif %}</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>

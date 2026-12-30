@@ -1,0 +1,36 @@
+{% extends "layouts/auth.html" %}
+{% load static %}
+{% block title %}{% translate "Enter your code" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block art_title %}{% translate "Check your inbox." %}{% endblock %}
+{% block art_text %}{% translate "The code comes from Pramanix. If you do not see it within a minute, look in spam or promotions." %}{% endblock %}
+{% block panel %}
+<div class="stack">
+  <div class="cand-auth-top row-between">
+    <a class="btn btn-ghost btn-sm" href="{% url 'candidate:login' %}">{% icon 'arrow-left' 16 %} {% translate "Change email" %}</a>
+    {% include "candidate/_lang_switch.html" %}
+  </div>
+  <div class="center">
+    <div class="cand-mail-icon" aria-hidden="true">{% icon 'mail' 28 %}</div>
+    <h1 class="cand-auth-title">{% translate "Enter your 6-digit code" %}</h1>
+    <p class="muted">{% blocktranslate %}If <strong>{{ email }}</strong> has an invitation, we have emailed a code to it. The code expires in {{ minutes }} minutes.{% endblocktranslate %}</p>
+  </div>
+  {% if error %}<div class="alert alert-danger" role="alert" id="otp-error">{% icon 'alert-triangle' %} <div>{{ error }}</div></div>{% endif %}
+  <form method="post" class="stack" id="otp-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="code" id="otp-code">
+    <fieldset class="otp-fieldset">
+      <legend class="sr-only">{% translate "One-time code" %}</legend>
+      <div class="otp-inputs{% if error %} is-shake{% endif %}" data-otp>
+        {% for i in digits %}<input type="text" name="d{{ i }}" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="{% if forloop.first %}one-time-code{% else %}off{% endif %}" aria-label="{% blocktranslate %}Digit {{ i }} of 6{% endblocktranslate %}"{% if forloop.first %} autofocus{% endif %}{% if error %} aria-describedby="otp-error"{% endif %}>{% endfor %}
+      </div>
+    </fieldset>
+    <button class="btn btn-primary btn-lg btn-block" type="submit" id="otp-submit"><span class="spinner"></span> {% translate "Verify and continue" %}</button>
+  </form>
+  <form method="post" action="{% url 'candidate:resend' %}" class="center">
+    {% csrf_token %}
+    <button class="btn btn-ghost btn-sm" type="submit" data-resend data-wait="30">{% icon 'refresh' 16 %} <span>{% translate "Send a new code" %}</span></button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/candidate.js' %}" defer></script>{% endblock %}

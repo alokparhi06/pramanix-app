@@ -1,0 +1,56 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Add candidate" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs">
+  {% if jd %}<a href="{% url 'hiring:jd_list' %}">{% translate "Job descriptions" %}</a> {% icon 'chevron-right' 12 %} <a href="{% url 'hiring:jd_detail' jd.pk %}">{{ jd.title }}</a>
+  {% else %}<a href="{% url 'hiring:candidate_list' %}">{% translate "Candidates" %}</a>{% endif %} {% icon 'chevron-right' 12 %} {% translate "Add candidate" %}
+</div>
+<div class="page-head">
+  <div><h1>{% translate "Add candidate" %}</h1>
+    <p>{% if jd %}{% blocktranslate with title=jd.title %}The candidate is added to the pipeline for {{ title }} and gets a match score.{% endblocktranslate %}
+       {% else %}{% translate "Add a person with or without a JD. If there is no resume, enter their experience." %}{% endif %}</p></div>
+  {% if jd %}<a class="btn" href="{% url 'hiring:bulk_upload' jd.pk %}">{% icon 'upload' 16 %} {% translate "Bulk upload instead" %}</a>{% endif %}
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate class="split">{% csrf_token %}
+  <div class="card stack">
+    {% if form.non_field_errors %}<div class="alert alert-danger">{% icon 'alert-triangle' %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+    <div class="form-grid">
+      {% include "components/field.html" with field=form.name cls="span-2" %}
+      <div class="field span-2 {% if form.email.errors %}has-error{% endif %}">
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        <input type="email" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}" required maxlength="254" autocomplete="off"
+               hx-get="{% url 'hiring:check_email' %}" hx-trigger="change, keyup changed delay:500ms" hx-target="#email-check" hx-swap="innerHTML">
+        {{ form.email.errors }}
+        <div id="email-check"></div>
+      </div>
+      {% include "components/field.html" with field=form.phone %}
+      {% if form.jd %}{% include "components/field.html" with field=form.jd %}{% else %}<div></div>{% endif %}
+    </div>
+    <div class="field {% if form.resume.errors %}has-error{% endif %}">
+      <span class="label">{{ form.resume.label }} <span class="subtle xs">({% translate "optional" %})</span></span>
+      <label class="dropzone" for="{{ form.resume.id_for_label }}">
+        <span class="empty-icon" style="width:52px;height:52px">{% icon 'file-text' 24 %}</span>
+        <strong>{% translate "Drop the resume here or click to choose" %}</strong>
+        <span class="xs subtle">{{ form.resume.help_text }} {% translate "Parsed once and reused for every JD." %}</span>
+        <span class="small bold" data-file-name></span>
+        <input type="file" name="resume" id="{{ form.resume.id_for_label }}" accept=".pdf,.docx">
+      </label>
+      {{ form.resume.errors }}
+    </div>
+    {% include "components/field.html" with field=form.experience %}
+  </div>
+  <aside class="stack">
+    <div class="card card-glow">
+      <div class="row" style="gap:10px"><span class="kpi-icon">{% icon 'shield-check' 18 %}</span><h3 style="margin:0">{% translate "One record per person" %}</h3></div>
+      <p class="small muted">{% translate "If the email is already known, the existing record and its resume are reused and a new application is added." %}</p>
+    </div>
+    <div class="card stack-sm">
+      <button class="btn btn-primary btn-block btn-lg" type="submit"><span class="spinner"></span> {% icon 'plus' 16 %} {% translate "Add candidate" %}</button>
+      <a class="btn btn-ghost btn-block" href="{% if jd %}{% url 'hiring:jd_detail' jd.pk %}{% else %}{% url 'hiring:candidate_list' %}{% endif %}">{% translate "Cancel" %}</a>
+    </div>
+  </aside>
+</form>
+{% endblock %}

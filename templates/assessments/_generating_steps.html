@@ -1,0 +1,29 @@
+{# S41 friendly animated steps; polls itself until the paper is ready (HX-Redirect) or failed (AIG-10). #}
+<div id="gen-state" {% if not state.failed %}hx-get="{% url 'assessments:generating_status' a.pk %}" hx-trigger="every 1500ms" hx-swap="outerHTML"{% endif %}>
+  <div class="gen-orb{% if state.failed %} is-failed{% endif %}">{% if state.failed %}{% icon 'alert-triangle' 40 %}{% else %}{% icon 'sparkles' 40 %}{% endif %}</div>
+  {% if state.failed %}
+    <h2>{% translate "The AI could not finish this paper" %}</h2>
+    <p class="muted">{% translate "It was retried automatically. You can try again, or build the paper from approved questions in your bank and review it as usual." %}</p>
+    {% if state.error %}<p class="xs subtle mono">{{ state.error|truncatechars:240 }}</p>{% endif %}
+    <div class="row" style="justify-content:center;margin-top:20px">
+      <form method="post" action="{% url 'assessments:generate_retry' a.pk %}">{% csrf_token %}
+        <button class="btn btn-primary" type="submit"><span class="spinner"></span>{% icon 'refresh' 16 %} {% translate "Retry with AI" %}</button></form>
+      <form method="post" action="{% url 'assessments:generate_from_bank' a.pk %}">{% csrf_token %}
+        <button class="btn" type="submit"><span class="spinner"></span>{% icon 'layers' 16 %} {% translate "Build from bank only" %}</button></form>
+    </div>
+  {% else %}
+    <h2>{% translate "Drafting your paper" %}</h2>
+    <p class="muted">{% blocktranslate count n=a.question_count %}{{ n }} question, validated one by one.{% plural %}{{ n }} questions, validated one by one.{% endblocktranslate %}</p>
+    <div class="progress" style="margin-top:18px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ state.progress }}"><span style="width:{{ state.progress }}%"></span></div>
+    <div class="right xs subtle" style="margin-top:6px">{{ state.progress }}%</div>
+    {% with p=state.progress %}
+    <div class="gen-steps">
+      <div class="gen-step {% if p >= 10 %}is-done{% else %}is-current{% endif %}"><span class="dot">{% if p >= 10 %}{% icon 'check' 14 %}{% endif %}</span>{% if a.jd_id %}{% translate "Reading the job description and resume" %}{% else %}{% translate "Reading the skills you chose" %}{% endif %}</div>
+      <div class="gen-step {% if p >= 30 %}is-done{% elif p >= 10 %}is-current{% endif %}"><span class="dot">{% if p >= 30 %}{% icon 'check' 14 %}{% endif %}</span>{% blocktranslate with b=a.bank_mix_pct %}Picking proven questions from your bank ({{ b }}%){% endblocktranslate %}</div>
+      <div class="gen-step {% if p >= 70 %}is-done{% elif p >= 30 %}is-current{% endif %}"><span class="dot">{% if p >= 70 %}{% icon 'check' 14 %}{% endif %}</span>{% translate "Drafting new questions with AI" %}</div>
+      <div class="gen-step {% if p >= 90 %}is-done{% elif p >= 70 %}is-current{% endif %}"><span class="dot">{% if p >= 90 %}{% icon 'check' 14 %}{% endif %}</span>{% if a.coding_count %}{% translate "Checking answers and verifying coding problems" %}{% else %}{% translate "Checking every answer and explanation" %}{% endif %}</div>
+      <div class="gen-step {% if p >= 100 %}is-done{% elif p >= 90 %}is-current{% endif %}"><span class="dot">{% if p >= 100 %}{% icon 'check' 14 %}{% endif %}</span>{% translate "Ready for your review" %}</div>
+    </div>
+    {% endwith %}
+  {% endif %}
+</div>

@@ -1,0 +1,79 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "My assessments" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block content %}
+<section class="cand-hero">
+  <div>
+    <p class="cand-eyebrow">{% translate "Candidate home" %}</p>
+    <h1>{% if request.candidate.name %}{% blocktranslate with name=request.candidate.name %}Hello, {{ name }}{% endblocktranslate %}{% else %}{% translate "Hello" %}{% endif %}</h1>
+    <p class="muted">{% translate "Every assessment you have been invited to, from every organisation." %}</p>
+  </div>
+  <div class="cand-hero-stats" role="list">
+    <div class="cand-stat" role="listitem"><span class="cand-stat-num" data-count="{{ counts.open }}">0</span><span class="xs muted">{% translate "To take" %}</span></div>
+    <div class="cand-stat" role="listitem"><span class="cand-stat-num" data-count="{{ counts.submitted }}">0</span><span class="xs muted">{% translate "Submitted" %}</span></div>
+  </div>
+</section>
+
+{% if not groups %}
+<div class="card empty animate-in">
+  <div class="empty-icon">{% icon 'clipboard-check' 28 %}</div>
+  <h3>{% translate "No assessments yet" %}</h3>
+  <p class="muted">{% translate "When an organisation invites you, the assessment appears here. Use the link in your invitation email." %}</p>
+</div>
+{% endif %}
+
+<div class="stack-lg">
+{% for g in groups %}
+  <section class="cand-org" aria-labelledby="org-{{ forloop.counter }}">
+    <header class="cand-org-head">
+      <span class="cand-org-mark" aria-hidden="true">{{ g.org_name|initials }}</span>
+      <h2 id="org-{{ forloop.counter }}">{{ g.org_name }}</h2>
+      <span class="subtle small">{% blocktranslate count n=g.items|length %}{{ n }} assessment{% plural %}{{ n }} assessments{% endblocktranslate %}</span>
+    </header>
+    <ul class="cand-list stagger" role="list">
+      {% for it in g.items %}
+      <li class="cand-item card status-{{ it.status }}">
+        <div class="cand-item-main">
+          <div class="row" style="gap:8px">
+            {% if it.status == "pending" %}{% badge "pending" _("Not started") %}
+            {% elif it.status == "in_progress" %}{% badge "in_progress" _("In progress") %}
+            {% elif it.status == "submitted" %}{% badge "submitted" _("Submitted") %}
+            {% elif it.status == "expired" %}{% badge "expired" _("Expired") %}
+            {% else %}{% badge "superseded" _("Replaced by a new link") %}{% endif %}
+          </div>
+          <h3 class="cand-item-title">{{ it.assessment_title }}</h3>
+          <div class="cand-meta">
+            {% if it.role_title %}<span>{% icon 'briefcase' 15 %} {{ it.role_title }}</span>{% endif %}
+            <span>{% icon 'clock' 15 %} {% blocktranslate with d=it.duration_min %}{{ d }} min{% endblocktranslate %}</span>
+            <span>{% icon 'file-text' 15 %} {% blocktranslate count n=it.question_count %}{{ n }} question{% plural %}{{ n }} questions{% endblocktranslate %}</span>
+          </div>
+        </div>
+        <div class="cand-item-side">
+          {% if it.status == "pending" and it.can_start %}
+            <div class="cand-deadline" title="{{ it.expires_at|date:'DATETIME_FORMAT' }}">
+              <span class="xs subtle">{% translate "Closes in" %}</span>
+              <time datetime="{{ it.expires_at.isoformat }}" data-countdown data-expired-label="{% translate 'Closed' %}">{{ it.expires_at|timeuntil }}</time>
+            </div>
+            <a class="btn btn-primary" href="{% url 'candidate:open' it.client_id it.invitation_id %}">{% translate "Start" %} {% icon 'arrow-right' 16 %}</a>
+          {% elif it.status == "in_progress" %}
+            {% if it.started_at %}<span class="xs subtle">{% blocktranslate with t=it.started_at|timesince %}Started {{ t }} ago{% endblocktranslate %}</span>{% endif %}
+            <a class="btn btn-primary" href="{% url 'candidate:open' it.client_id it.invitation_id %}">{% icon 'play' 16 %} {% translate "Resume" %}</a>
+          {% elif it.status == "submitted" %}
+            {% if it.submitted_at %}<span class="xs subtle">{% blocktranslate with d=it.submitted_at|date:"DATE_FORMAT" %}Submitted on {{ d }}{% endblocktranslate %}</span>{% endif %}
+            {% if it.can_report %}<a class="btn btn-soft" href="{% url 'sharing:report' it.client.slug it.invitation_id %}">{% icon 'award' 16 %} {% translate "View report" %}</a>
+            {% else %}<span class="small muted">{% translate "The organisation will contact you." %}</span>{% endif %}
+          {% elif it.status == "expired" %}
+            <span class="small muted">{% translate "This link has closed. Contact the organisation if you need more time." %}</span>
+          {% else %}
+            <span class="small muted">{% translate "Use the newer invitation from this organisation." %}</span>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/candidate.js' %}" defer></script>{% endblock %}

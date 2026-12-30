@@ -1,0 +1,11 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "Account deletion requested" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block content %}
+<div class="card empty animate-in cand-narrow">
+  <div class="empty-icon">{% icon 'check-circle' 28 %}</div>
+  <h1 style="font-size:1.4rem">{% translate "Your account is being deleted" %}</h1>
+  <p class="muted">{% blocktranslate %}You have been signed out and your share links no longer work. Personal data is removed from every organisation within 7 days; we will email {{ email }} when it is done.{% endblocktranslate %}</p>
+</div>
+{% endblock %}

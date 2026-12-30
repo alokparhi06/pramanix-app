@@ -1,0 +1,14 @@
+{% extends "assessments/_base.html" %}
+{% block title %}{% translate "Generating paper" %}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:list' %}">{% translate "Assessments" %}</a> {% icon 'chevron-right' 12 %} {{ a.title }}</div>
+<div class="gen-wrap animate-in">
+  <div class="card card-glow" style="padding:40px 32px">
+    {% include "assessments/_generating_steps.html" %}
+    {% if job_url and not state.failed %}
+    <div class="xs subtle" style="margin-top:12px" hx-get="{{ job_url }}" hx-trigger="load, every 3s" hx-swap="innerHTML" aria-live="polite"></div>
+    {% endif %}
+  </div>
+  <p class="xs subtle" style="margin-top:16px">{% translate "You can leave this page; generation continues in the background and the paper appears in the assessments list." %}</p>
+</div>
+{% endblock %}

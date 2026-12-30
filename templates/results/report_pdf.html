@@ -1,0 +1,120 @@
+<!doctype html>
+{% get_current_language as LANG %}
+<html lang="{{ LANG }}">
+<head>
+<meta charset="utf-8">
+<title>{% translate "HR report" %} - {{ candidate.name }}</title>
+<style>
+  {% if engine == "xhtml2pdf" %}@page { size: A4; margin: 16mm 14mm 20mm 14mm;
+    @frame footer { -pdf-frame-content: pdf-footer; bottom: 8mm; margin-left: 14mm; margin-right: 14mm; height: 10mm; } }
+  {% else %}@page { size: A4; margin: 16mm 14mm 20mm 14mm; @bottom-center { content: element(pdffooter); } }
+  .pdffooter { position: running(pdffooter); }{% endif %}
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #121527; line-height: 1.4; }
+  h1 { font-size: 17pt; margin: 0; }
+  h2 { font-size: 11.5pt; margin: 16px 0 6px 0; padding-bottom: 3px; border-bottom: 2px solid {{ org.brand_color }}; color: #121527; }
+  h3 { font-size: 10pt; margin: 10px 0 4px 0; }
+  .brandbar { background-color: {{ org.brand_color }}; color: #ffffff; padding: 10px 12px; }
+  .brandbar td { color: #ffffff; vertical-align: middle; }
+  .muted { color: #5d6377; } .subtle { color: #8a8fa3; } .small { font-size: 8.5pt; } .xs { font-size: 7.5pt; }
+  .bold { font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; }
+  .grid td { padding: 6px 8px; border: 1px solid #e3e6ef; vertical-align: top; }
+  .data th { background-color: #f3f4f9; text-align: left; font-size: 8pt; color: #5d6377; padding: 5px 6px; border-bottom: 1px solid #d9dce8; }
+  .data td { padding: 5px 6px; border-bottom: 1px solid #eceef5; vertical-align: top; }
+  .big { font-size: 24pt; font-weight: bold; }
+  .pill { padding: 2px 6px; font-weight: bold; }
+  .ok { color: #16a34a; } .bad { color: #dc2626; } .warn { color: #d97706; } .info { color: #2563eb; }
+  .bar { background-color: #e9ebf3; height: 7px; width: 100%; }
+  .fill { height: 7px; background-color: {{ org.brand_color }}; }
+  pre { font-family: Courier, monospace; font-size: 7.5pt; background-color: #f6f7fb; padding: 6px; white-space: pre-wrap; border: 1px solid #e3e6ef; }
+  .rec { padding: 8px 10px; background-color: #f6f7fb; border-left: 3px solid {{ org.brand_color }}; }
+  #pdf-footer, .pdffooter { font-size: 7.5pt; color: #8a8fa3; text-align: center; }
+</style>
+</head>
+<body>
+<div id="pdf-footer" class="pdffooter">{% if org.report_footer %}{{ org.report_footer }} &middot; {% endif %}{% translate "Verification ID" %} {{ result.verification_id }} &middot; {% translate "Confidential - for hiring use only" %}</div>
+
+<table class="brandbar"><tr>
+  <td style="width:60%">{% if logo_uri %}<img src="{{ logo_uri }}" style="height:28px" alt=""><br>{% endif %}<span class="bold" style="font-size:13pt">{{ org.org_name }}</span></td>
+  <td style="text-align:right">{% translate "Candidate assessment report" %}<br><span class="xs">{{ generated_at|date:"DATETIME_FORMAT" }}</span></td>
+</tr></table>
+
+<table style="margin-top:12px"><tr>
+  <td style="width:62%;vertical-align:top">
+    <h1>{{ candidate.name }}</h1>
+    <div class="muted">{{ candidate.email }}</div>
+    <div style="margin-top:6px">{{ assessment.title }}{% if jd %} &middot; {{ jd.title }}{% endif %}</div>
+    <div class="small subtle">{% translate "Submitted" %} {{ attempt.submitted_at|date:"DATETIME_FORMAT" }} &middot; {{ attempt.get_submit_reason_display }}</div>
+  </td>
+  <td style="vertical-align:top;text-align:right">
+    <div class="big">{{ result.percentage|floatformat:1 }}%</div>
+    <div class="bold">{{ band_label }} &middot; {% if result.passed %}<span class="ok">{% translate "Pass" %}</span>{% else %}<span class="bad">{% translate "Did not pass" %}</span>{% endif %}</div>
+    <div class="small subtle">{% blocktranslate with t=assessment.pass_threshold %}Pass mark {{ t }}%{% endblocktranslate %}</div>
+  </td>
+</tr></table>
+
+<table class="grid" style="margin-top:10px"><tr>
+  <td><div class="xs subtle">{% translate "Points" %}</div><div class="bold">{{ result.earned_points|floatformat:"-2" }} / {{ result.total_points|floatformat:"-2" }}</div></td>
+  <td><div class="xs subtle">{% translate "Correct" %}</div><div class="bold">{{ result.correct_count }} / {{ question_total }}</div></td>
+  <td><div class="xs subtle">{% translate "Answered" %}</div><div class="bold">{{ result.answered_count }} / {{ question_total }}</div></td>
+  <td><div class="xs subtle">{% translate "Time used" %}</div><div class="bold">{{ time_used }} / {{ duration }}</div></td>
+  <td><div class="xs subtle">{% translate "Integrity" %}</div><div class="bold {% if result.integrity_label == 'high' %}ok{% elif result.integrity_label == 'medium' %}warn{% else %}bad{% endif %}">{{ result.integrity_score }} / 100 &middot; {{ integrity_label_text }}</div></td>
+</tr></table>
+{% if result.coding_pending %}<p class="small warn">{% translate "Coding answers were still being graded when this report was generated; they count as 0 here." %}</p>{% endif %}
+
+<h2>{% translate "Recommendation" %}</h2>
+{% if result.recommendation %}<div class="rec">{{ result.recommendation|linebreaksbr }}</div>
+<div class="xs subtle" style="margin-top:3px">{% if result.recommended_by %}{{ result.recommended_by.name }}, {% endif %}{{ result.recommended_at|date:"DATETIME_FORMAT" }}</div>
+{% else %}<p class="small subtle">{% translate "No recommendation recorded." %}</p>{% endif %}
+
+<h2>{% translate "Sections" %}</h2>
+<table class="data"><thead><tr><th style="width:30%">{% translate "Section" %}</th><th>{% translate "Score" %}</th><th style="width:16%;text-align:right">{% translate "Points" %}</th><th style="width:10%;text-align:right">%</th></tr></thead><tbody>
+{% for s in sections %}<tr><td>{{ s.label }}</td><td><div class="bar"><div class="fill" style="width:{{ s.pct|floatformat:0 }}%"></div></div></td><td style="text-align:right">{{ s.earned }} / {{ s.total }}</td><td style="text-align:right" class="bold">{{ s.pct|floatformat:0 }}%</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>{% translate "Skills" %}</h2>
+<table class="data"><thead><tr><th style="width:30%">{% translate "Skill" %}</th><th>{% translate "Score" %}</th><th style="width:16%">{% translate "Band" %}</th><th style="width:10%;text-align:right">%</th></tr></thead><tbody>
+{% for s in skills %}<tr><td>{{ s.name }}</td><td><div class="bar"><div class="fill" style="width:{{ s.pct|floatformat:0 }}%"></div></div></td><td>{{ s.band_label }}</td><td style="text-align:right" class="bold">{{ s.pct|floatformat:0 }}%</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>{% translate "Integrity" %}</h2>
+<p class="small muted">{% translate "Integrity is a signal for review, not proof of cheating. It never changes the score, pass or fail, or the application status." %}</p>
+{% if flag_table %}
+<table class="data"><thead><tr><th>{% translate "Event" %}</th><th style="text-align:right">{% translate "Events" %}</th><th style="text-align:right">{% translate "Counted" %}</th><th style="text-align:right">{% translate "Deducted" %}</th></tr></thead><tbody>
+{% for f in flag_table %}<tr><td>{{ f.label }}</td><td style="text-align:right">{{ f.count }}</td><td style="text-align:right">{{ f.counted }}</td><td style="text-align:right">{{ f.deducted }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="small">{% translate "No monitoring events were recorded." %}</p>{% endif %}
+{% if similarity_flags %}
+<h3>{% translate "Answer-pattern similarity" %}</h3>
+{% for s in similarity_flags %}<div class="small">{{ s.candidate_name }}: {% blocktranslate with n=s.identical_wrong t=s.wrong_total %}{{ n }} of {{ t }} wrong answers identical{% endblocktranslate %}</div>{% endfor %}
+{% endif %}
+{% if events %}
+<h3>{% translate "Event timeline" %}</h3>
+<table class="data"><thead><tr><th style="width:14%">{% translate "Time" %}</th><th>{% translate "Event" %}</th><th style="width:14%">{% translate "Severity" %}</th><th style="width:12%">{% translate "Question" %}</th><th style="width:12%;text-align:right">{% translate "Deducted" %}</th></tr></thead><tbody>
+{% for row in events %}<tr><td>+{{ row.offset }}</td><td>{{ row.label }}</td><td>{{ row.event.get_severity_display }}</td><td>{{ row.event.question_seq|default:"-" }}</td><td style="text-align:right">{% if row.event.counted %}{{ row.event.weight_applied }}{% else %}0{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+
+{% if coding %}
+<h2>{% translate "Coding" %}</h2>
+{% for c in coding %}{% with sub=c.submission %}
+<h3>{{ c.seq }}. {{ c.content.title|default:c.content.skill }} <span class="subtle small">&middot; {% if sub %}{{ c.language }} &middot; {% if sub.status == 'graded' %}{{ sub.points_earned|floatformat:"-2" }}{% else %}{{ sub.get_status_display }}{% endif %}{% else %}{% translate "Not submitted" %}{% endif %} / {{ c.points|floatformat:"-2" }}</span></h3>
+{% if sub %}
+<pre>{{ sub.source_code|truncatechars:6000 }}</pre>
+{% if c.cases %}
+<table class="data"><thead><tr><th style="width:5%">#</th><th>{% translate "Input" %}</th><th style="width:20%">{% translate "Status" %}</th><th style="width:12%">{% translate "Time" %}</th><th style="width:14%">{% translate "Memory" %}</th></tr></thead><tbody>
+{% for row in c.cases %}<tr><td>{{ forloop.counter }}</td><td class="xs">{{ row.case.input|truncatechars:160 }}</td><td class="{% if row.result.passed %}ok{% else %}bad{% endif %}">{{ row.result.get_status_display }}</td><td>{% if row.result.time_ms is not None %}{{ row.result.time_ms }} ms{% else %}-{% endif %}</td><td>{% if row.result.memory_kb is not None %}{{ row.result.memory_kb }} KB{% else %}-{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endif %}
+{% endwith %}{% endfor %}
+{% endif %}
+
+<h2>{% translate "Question review" %}</h2>
+<table class="data"><thead><tr><th style="width:5%">#</th><th>{% translate "Question" %}</th><th style="width:16%">{% translate "Skill" %}</th><th style="width:12%">{% translate "Outcome" %}</th><th style="width:10%;text-align:right">{% translate "Points" %}</th><th style="width:9%;text-align:right">{% translate "Time" %}</th></tr></thead><tbody>
+{% for q in questions %}<tr><td>{{ q.seq }}</td><td class="small">{{ q.content.text|truncatechars:180 }}</td><td class="small">{{ q.content.skill }}</td>
+<td class="{% if q.skipped %}subtle{% elif q.is_correct %}ok{% else %}bad{% endif %}">{% if q.skipped %}{% translate "Skipped" %}{% elif q.is_correct %}{% translate "Correct" %}{% else %}{% translate "Wrong" %}{% endif %}</td>
+<td style="text-align:right">{{ q.awarded|floatformat:"-2" }} / {{ q.points|floatformat:"-2" }}</td><td style="text-align:right">{{ q.time_spent }}</td></tr>{% endfor %}
+</tbody></table>
+</body>
+</html>

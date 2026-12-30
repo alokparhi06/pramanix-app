@@ -1,0 +1,19 @@
+{% extends "layouts/auth.html" %}
+{% block title %}{% translate "Join your team" %}{% endblock %}
+{% block panel %}
+<div class="stack">
+  {% if invalid %}
+    <h2>{% translate "Invitation not valid" %}</h2>
+    <p class="muted">{% translate "This invitation has expired or was already used. Ask your Org Admin to send a new one." %}</p>
+  {% else %}
+    <h2>{% blocktranslate with name=invite.name %}Welcome, {{ name }}{% endblocktranslate %}</h2>
+    <p class="muted">{% blocktranslate with org=ORG.org_name email=invite.email %}Set a password for {{ email }} to join {{ org }}.{% endblocktranslate %}</p>
+    {% if form.non_field_errors %}<div class="alert alert-danger">{% icon 'alert-triangle' %}<div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+    <form method="post" class="stack" novalidate>{% csrf_token %}
+      {% include "components/field.html" with field=form.new_password %}
+      {% include "components/field.html" with field=form.confirm_password %}
+      <button class="btn btn-primary btn-block" type="submit">{% translate "Create my account" %}</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

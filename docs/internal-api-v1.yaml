@@ -1,0 +1,244 @@
+openapi: 3.0.3
+info:
+  title: Pramanix install internal API
+  version: "1.0.0"
+  description: |
+    Called by the Product Admin (pramanix-admin) on each install (v2 doc section 8). pramanix-admin pins this version.
+
+    **Authentication.** Every request carries:
+    - `X-Pmx-Timestamp`: unix seconds. Requests more than `INTERNAL_API_MAX_SKEW_SECONDS` (300) away from server time are refused.
+    - `X-Pmx-Signature`: lower-case hex HMAC-SHA256, keyed with the install key, over
+      `METHOD + "\n" + PATH + "\n" + TIMESTAMP + "\n" + BODY` where PATH includes the query string and BODY is the raw body bytes.
+    - `X-Pmx-Job-Id`: required on every write; unique per logical operation. Retries reuse it.
+
+    Reference implementation: `apps/control_link/signing.py` (no Django imports; copy it verbatim).
+    Calls are also restricted to `INTERNAL_API_ALLOWED_IPS` (IPs or CIDRs) and by Nginx.
+
+    **Idempotency.** A write whose job id already finished returns the stored response with `"replayed": true`.
+    A failed job id may be retried. A running job id answers 409. Reusing a job id for a different operation answers 409.
+    One-time secrets (`temp_password`, `token`, `entry_url`) are never stored, so a replay returns them as `null`.
+    Tenant creation and org-admin creation are also idempotent by slug and email.
+
+    **Audit.** Every write is recorded in the tenant's audit log with actor_type `control`.
+
+    **Install to Product Admin (implemented by pramanix-admin, signed the same way):**
+    `POST /api/heartbeat`, `GET /api/catalog?since=skills:N,prompts:N,settings:N,plans:N`,
+    `POST /api/usage`, `POST /api/aliases`, `POST /api/tenant-status`. Outbox events are posted as
+    `{event_id, type, install_id, created_at, payload}` with `X-Pmx-Job-Id = event_id` (dedupe by it).
+servers:
+  - url: https://app.pramanix.ai/internal/v1
+security:
+  - pmxSignature: []
+paths:
+  /tenants:
+    post:
+      summary: Create (or re-check) a client tenant
+      description: Creates schema via migrate_schemas, Domain row, storage bucket and default settings. Idempotent by slug.
+      parameters: [{$ref: "#/components/parameters/JobId"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug: {type: string, pattern: "^[a-z][a-z0-9-]{1,40}[a-z0-9]$"}
+                name: {type: string, maxLength: 200}
+                control_tenant_id: {type: string, format: uuid}
+                plan_code: {type: string, maxLength: 50}
+                limits: {type: object, additionalProperties: true}
+                default_language: {type: string, example: en}
+                extra_domains: {type: array, items: {type: string}}
+      responses:
+        "201": {description: Created, content: {application/json: {schema: {$ref: "#/components/schemas/TenantCreated"}}}}
+        "200": {description: Already existed (re-checked and migrated), content: {application/json: {schema: {$ref: "#/components/schemas/TenantCreated"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /tenants/{slug}:
+    get:
+      summary: Tenant status
+      parameters: [{$ref: "#/components/parameters/Slug"}]
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Tenant"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /tenants/{slug}/org-admin:
+    post:
+      summary: Create the first Org Admin
+      description: Returns a one-time temporary password (valid 24 hours). If the email already exists, `temp_password` is null.
+      parameters: [{$ref: "#/components/parameters/Slug"}, {$ref: "#/components/parameters/JobId"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name]
+              properties:
+                email: {type: string, format: email}
+                name: {type: string, maxLength: 200}
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: {type: string}
+                  user_id: {type: string, format: uuid}
+                  email: {type: string}
+                  created: {type: boolean}
+                  temp_password: {type: string, nullable: true}
+                  job_id: {type: string}
+                  api_version: {type: string}
+                  replayed: {type: boolean}
+        "200": {description: User already existed; temp_password is null}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /tenants/{slug}/suspend:
+    post:
+      summary: Suspend (tenant hosts answer 503)
+      parameters: [{$ref: "#/components/parameters/Slug"}, {$ref: "#/components/parameters/JobId"}]
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Tenant"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /tenants/{slug}/reactivate:
+    post:
+      summary: Reactivate a suspended tenant (refused when closed)
+      parameters: [{$ref: "#/components/parameters/Slug"}, {$ref: "#/components/parameters/JobId"}]
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Tenant"}}}}
+        "400": {$ref: "#/components/responses/Error"}
+  /tenants/{slug}/close:
+    post:
+      summary: Close
+      description: Disables share links, schedules a pg_dump export and the schema drop after a 30-day grace period (drop_after).
+      parameters: [{$ref: "#/components/parameters/Slug"}, {$ref: "#/components/parameters/JobId"}]
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Tenant"}}}}
+  /tenants/{slug}/plan:
+    put:
+      summary: Set plan code and limits
+      parameters: [{$ref: "#/components/parameters/Slug"}, {$ref: "#/components/parameters/JobId"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_code]
+              properties:
+                plan_code: {type: string, maxLength: 50}
+                limits: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Tenant"}}}}
+  /support-access:
+    post:
+      summary: Open a time-boxed read-only support session
+      description: |
+        Returns a one-time entry URL on the tenant host (`/support/enter/<token>/`). The token is single-use;
+        the session is read-only, ends at `ends_at` (5 to 240 minutes, default 60) or on revocation, and every
+        page view is audited in the tenant with actor_type `support`.
+      parameters: [{$ref: "#/components/parameters/JobId"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, admin_email, reason]
+              properties:
+                slug: {type: string}
+                admin_email: {type: string, format: email}
+                reason: {type: string, maxLength: 2000}
+                minutes: {type: integer, minimum: 5, maximum: 240, default: 60}
+                control_request_id: {type: string, format: uuid}
+      responses:
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: {type: string}
+                  support_session_id: {type: string, format: uuid}
+                  token: {type: string, nullable: true}
+                  entry_url: {type: string, nullable: true}
+                  starts_at: {type: string, format: date-time}
+                  ends_at: {type: string, format: date-time}
+        "400": {$ref: "#/components/responses/Error"}
+  /support-access/{session_id}/revoke:
+    post:
+      summary: Revoke a support session immediately
+      parameters:
+        - {name: session_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: "#/components/parameters/JobId"}
+      responses:
+        "200": {description: Revoked}
+        "404": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    pmxSignature:
+      type: apiKey
+      in: header
+      name: X-Pmx-Signature
+      description: HMAC-SHA256 hex; see the description above. Requires X-Pmx-Timestamp.
+  parameters:
+    Slug: {name: slug, in: path, required: true, schema: {type: string}}
+    JobId: {name: X-Pmx-Job-Id, in: header, required: true, schema: {type: string, maxLength: 100}}
+  requestBodies:
+    Reason:
+      required: false
+      content:
+        application/json:
+          schema: {type: object, properties: {reason: {type: string, maxLength: 500}}}
+  responses:
+    Error:
+      description: |
+        Error. Codes: missing, bad_timestamp, stale, bad_signature (401); ip_not_allowed (403);
+        invalid_json, missing_fields, invalid_fields, invalid_uuid, invalid_email, missing_job_id, provisioning_error (400);
+        provisioning_error for unknown tenant, not_found (404); method_not_allowed (405);
+        job_in_progress, job_id_reused (409); server_error (500).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: {type: string}
+              message: {type: string}
+  schemas:
+    Tenant:
+      type: object
+      properties:
+        slug: {type: string}
+        name: {type: string}
+        control_tenant_id: {type: string, format: uuid, nullable: true}
+        schema_name: {type: string}
+        schema_exists: {type: boolean}
+        status: {type: string, enum: [provisioning, active, suspended, closed, failed]}
+        plan_code: {type: string}
+        limits: {type: object}
+        schema_version: {type: string}
+        storage_bucket: {type: string}
+        domains: {type: array, items: {type: string}}
+        created_on: {type: string, format: date-time}
+        activated_at: {type: string, format: date-time, nullable: true}
+        suspended_at: {type: string, format: date-time, nullable: true}
+        closed_at: {type: string, format: date-time, nullable: true}
+        drop_after: {type: string, format: date-time, nullable: true}
+        job_id: {type: string}
+        api_version: {type: string, example: v1}
+        replayed: {type: boolean}
+    TenantCreated:
+      allOf:
+        - $ref: "#/components/schemas/Tenant"
+        - type: object
+          properties:
+            created: {type: boolean}

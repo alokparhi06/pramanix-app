@@ -1,0 +1,23 @@
+{% extends "layouts/auth.html" %}
+{% block title %}{% translate "Sign in" %}{% endblock %}
+{% block panel %}
+<div class="stack">
+  <div>
+    <h2 style="font-size:1.6rem">{% translate "Welcome back" %}</h2>
+    <p class="muted">{% blocktranslate with org=ORG.org_name %}Sign in to {{ org }}{% endblocktranslate %}</p>
+  </div>
+  {% if expired %}<div class="alert alert-info">{% icon 'clock' %} <div>{% translate "Your session ended. Please sign in again." %}</div></div>{% endif %}
+  {% if error %}<div class="alert alert-danger" role="alert">{% icon 'alert-triangle' %} <div>{{ error }}</div></div>{% endif %}
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    {% include "components/field.html" with field=form.email %}
+    {% include "components/field.html" with field=form.password %}
+    <div class="row-between">
+      <span></span>
+      <a class="small" href="{% url 'accounts:forgot_password' %}">{% translate "Forgot password?" %}</a>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" type="submit"><span class="spinner"></span> {% translate "Sign in" %} {% icon 'arrow-right' 18 %}</button>
+  </form>
+  <p class="xs subtle center">{% translate "Accounts are created by your organisation. There is no public sign-up." %}</p>
+</div>
+{% endblock %}

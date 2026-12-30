@@ -1,0 +1,142 @@
+{% extends "assessments/_base.html" %}
+{% block title %}{% translate "New assessment" %}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:list' %}">{% translate "Assessments" %}</a> {% icon 'chevron-right' 12 %} {% translate "New" %}</div>
+<div class="page-head">
+  <div>
+    <h1>{% if purpose == "jd_based" %}{% translate "JD-based assessment" %}{% elif purpose == "skill_based" %}{% translate "Skill-based assessment" %}{% else %}{% translate "Assessment template" %}{% endif %}</h1>
+    <p>{% if application %}{% blocktranslate with name=application.org_candidate.name role=application.jd.title %}For {{ name }} · {{ role }}. Skills and difficulty are prefilled from the job and resume.{% endblocktranslate %}
+       {% elif org_candidate %}{% blocktranslate with name=org_candidate.name %}For {{ name }}. Pick skills from the skill master and a level.{% endblocktranslate %}
+       {% else %}{% translate "A reusable paper not tied to a person. Send it to any candidate after approval." %}{% endif %}</p>
+  </div>
+  <div class="stepper">
+    <div class="step is-current"><span class="step-dot">1</span> {% translate "Set up" %}</div><span class="step-line"></span>
+    <div class="step"><span class="step-dot">2</span> {% translate "Generate" %}</div><span class="step-line"></span>
+    <div class="step"><span class="step-dot">3</span> {% translate "Review" %}</div><span class="step-line"></span>
+    <div class="step"><span class="step-dot">4</span> {% translate "Send" %}</div>
+  </div>
+</div>
+
+{% if templates and not template %}
+<div class="alert alert-info animate-in" style="margin-bottom:16px">{% icon 'layers' %}
+  <form method="get" class="row grow" style="gap:8px">
+    {% if application %}<input type="hidden" name="application" value="{{ application.pk }}">{% endif %}
+    {% if org_candidate %}<input type="hidden" name="candidate" value="{{ org_candidate.pk }}">{% endif %}
+    <span class="small">{% translate "Start from an approved template?" %}</span>
+    <select name="template" style="width:auto;min-width:220px" aria-label="{% translate 'Template' %}">{% for t in templates %}<option value="{{ t.pk }}">{{ t.title }}</option>{% endfor %}</select>
+    <button class="btn btn-sm" type="submit">{% translate "Use template" %}</button>
+  </form>
+</div>
+{% elif template %}
+<div class="alert alert-success animate-in" style="margin-bottom:16px">{% icon 'layers' %} <span>{% blocktranslate with t=template.title %}Settings copied from template “{{ t }}”.{% endblocktranslate %}</span></div>
+{% endif %}
+
+<form method="post" novalidate>{% csrf_token %}
+  {% if application %}<input type="hidden" name="application" value="{{ application.pk }}">{% endif %}
+  {% if org_candidate %}<input type="hidden" name="candidate" value="{{ org_candidate.pk }}">{% endif %}
+  {% if template %}<input type="hidden" name="template" value="{{ template.pk }}">{% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" style="margin-bottom:16px">{% icon 'alert-triangle' %} {{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="setup-grid">
+    <div class="stack stagger">
+      <section class="card">
+        <div class="card-head"><h3>{% translate "Basics" %}</h3></div>
+        <div class="form-grid">
+          {% include "components/field.html" with field=form.title cls="span-2" %}
+          {% include "components/field.html" with field=form.language %}
+          {% if experience %}<div class="field"><span class="label">{% translate "Candidate experience" %}</span>
+            <div class="row" style="min-height:40px"><span class="avatar">{{ experience.name|initials }}</span><div><div class="bold small">{{ experience.name }}</div><div class="xs subtle">{% if experience.total_experience_years != None %}{% blocktranslate with y=experience.total_experience_years %}{{ y }} years{% endblocktranslate %}{% else %}{% translate "Experience unknown" %}{% endif %}{% if experience.current_title %} · {{ experience.current_title }}{% endif %}</div></div></div></div>{% endif %}
+        </div>
+      </section>
+
+      <section class="card" data-suggest-url="{% url 'assessments:skill_suggest' %}">
+        <div class="card-head">
+          <div><h3>{% translate "Skills and questions" %}</h3><p class="xs subtle" style="margin:4px 0 0">{% translate "Questions per skill. Add coding problems where hands-on skill matters." %}</p></div>
+          <span class="total-pill" data-total-pill>{% icon 'clipboard-check' 16 %} <span data-total>0</span> / 5–60</span>
+        </div>
+        {% if not template %}
+        <div class="row" style="margin-bottom:12px;gap:10px">
+          <span class="small bold">{% translate "Test type" %}</span>
+          <div class="segmented" role="tablist" aria-label="{% translate 'Test type' %}">
+            {% for t, label, url in type_links %}<label><input type="radio" name="_tt" {% if t == test_type %}checked{% endif %} onclick="location.href='{{ url|escapejs }}'"><span>{% if t != "mcq" %}{% icon 'code' 14 %} {% endif %}{{ label }}</span></label>{% endfor %}
+          </div>
+        </div>
+        {% if test_type != "mcq" %}<div class="alert alert-info small" style="margin-bottom:10px">{% icon 'code' 16 %}<div>{% translate "Coding problems run in C#, Java, Python or JavaScript. AI writes the problem, starter code and test cases, and verifies a reference solution before you review it. Adjust the Coding column per skill." %}</div></div>{% endif %}
+        {% endif %}
+        {% for e in skill_errors %}<div class="alert alert-danger" style="margin-bottom:10px">{% icon 'alert-triangle' 16 %} {{ e }}</div>{% endfor %}
+        <datalist id="skill-options"></datalist>
+        <table class="skill-table" data-skill-table>
+          <thead><tr><th>{% translate "Skill" %}</th><th class="center">{% translate "MCQ" %}</th><th class="center">{% translate "Coding" %}</th><th></th></tr></thead>
+          <tbody>
+          {% for r in rows %}
+            <tr class="skill-row">
+              <td><input type="text" name="skill_name" value="{{ r.name }}" list="skill-options" autocomplete="off" maxlength="100" aria-label="{% translate 'Skill' %}">
+                {% if r.tags %}<div class="skill-tags">{% for tg in r.tags %}{% if tg == "core" %}<span class="chip chip-core xs">{% translate "Core" %}</span>{% elif tg == "nice" %}<span class="chip xs">{% translate "Nice to have" %}</span>{% elif tg == "resume" %}<span class="chip chip-match xs">{% icon 'check' 12 %} {% translate "On resume" %}</span>{% endif %}{% endfor %}</div>{% endif %}</td>
+              <td class="center"><input type="number" name="skill_mcq" value="{{ r.mcq }}" min="0" max="60" aria-label="{% translate 'MCQ questions' %}"></td>
+              <td class="center"><input type="number" name="skill_coding" value="{{ r.coding }}" min="0" max="10" aria-label="{% translate 'Coding questions' %}"></td>
+              <td><button class="btn btn-ghost btn-icon btn-sm" type="button" data-remove-skill aria-label="{% translate 'Remove skill' %}">{% icon 'x' 16 %}</button></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="small subtle center" data-skill-empty {% if rows %}hidden{% endif %}>{% translate "No skills yet. Add the skills this test should cover." %}</p>
+        <div class="row-between" style="margin-top:8px">
+          <button class="btn btn-soft btn-sm" type="button" data-add-skill>{% icon 'plus' 14 %} {% translate "Add skill" %}</button>
+          <span class="xs subtle">{% translate "Coding problems:" %} <b data-coding-total>0</b></span>
+        </div>
+        <template id="skill-row-tpl"><tr class="skill-row">
+          <td><input type="text" name="skill_name" list="skill-options" autocomplete="off" maxlength="100" placeholder="{% translate 'Start typing a skill…' %}" aria-label="{% translate 'Skill' %}"></td>
+          <td class="center"><input type="number" name="skill_mcq" value="3" min="0" max="60" aria-label="{% translate 'MCQ questions' %}"></td>
+          <td class="center"><input type="number" name="skill_coding" value="0" min="0" max="10" aria-label="{% translate 'Coding questions' %}"></td>
+          <td><button class="btn btn-ghost btn-icon btn-sm" type="button" data-remove-skill aria-label="{% translate 'Remove skill' %}">{% icon 'x' 16 %}</button></td>
+        </tr></template>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h3>{% translate "Difficulty" %}</h3>
+          <p class="xs subtle" style="margin:4px 0 0">{% translate "Suggested from experience (★). You can override it." %}</p></div></div>
+        <div class="segmented" role="radiogroup" aria-label="{% translate 'Difficulty profile' %}">
+          {% for v, l in form.fields.difficulty_profile.choices %}
+          <label><input type="radio" name="difficulty_profile" value="{{ v }}" {% if form.difficulty_profile.value == v %}checked{% endif %}><span>{{ l }}{% if v == suggested %} ★{% endif %}</span></label>
+          {% endfor %}
+        </div>
+        {{ form.difficulty_profile.errors }}
+        <div data-mix="{{ profile_mix|to_json|force_escape }}" style="margin-top:16px">
+          <div class="mix-bar"><span class="m-easy"></span><span class="m-medium"></span><span class="m-hard"></span></div>
+          <div class="mix-legend"><span><i style="background:var(--success)"></i>{% translate "Easy" %} <b data-mix-out="easy"></b></span><span><i style="background:var(--warning)"></i>{% translate "Medium" %} <b data-mix-out="medium"></b></span><span><i style="background:var(--danger)"></i>{% translate "Hard" %} <b data-mix-out="hard"></b></span></div>
+        </div>
+        <div class="mix-sliders" data-mix-sliders hidden>
+          <label>{% translate "Easy" %}<input type="range" name="mix_easy" min="0" max="100" step="5" value="{{ form.mix_easy.value|default:30 }}"><span></span></label>
+          <label>{% translate "Medium" %}<input type="range" name="mix_medium" min="0" max="100" step="5" value="{{ form.mix_medium.value|default:50 }}"><span></span></label>
+          <label>{% translate "Hard" %}<input type="range" name="mix_hard" min="0" max="100" step="5" value="{{ form.mix_hard.value|default:20 }}"><span></span></label>
+          <div class="right small">{% translate "Total" %} <span class="badge badge-success"><span data-mix-sum>100%</span></span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3>{% translate "Test settings" %}</h3></div>
+        <div class="form-grid">
+          <div class="field{% if form.duration_min.errors %} has-error{% endif %}"><label for="id_duration_min">{{ form.duration_min.label }}</label>
+            <div class="range-row"><input type="range" id="id_duration_min" name="duration_min" min="10" max="180" step="5" value="{{ form.duration_min.value }}" data-out="out-duration" data-suffix=" min"><output id="out-duration"></output></div>{{ form.duration_min.errors }}</div>
+          <div class="field{% if form.pass_threshold.errors %} has-error{% endif %}"><label for="id_pass_threshold">{{ form.pass_threshold.label }}</label>
+            <div class="range-row"><input type="range" id="id_pass_threshold" name="pass_threshold" min="30" max="90" step="5" value="{{ form.pass_threshold.value }}" data-out="out-pass" data-suffix="%"><output id="out-pass"></output></div>{{ form.pass_threshold.errors }}</div>
+          <div class="field{% if form.bank_mix_pct.errors %} has-error{% endif %}"><label for="id_bank_mix_pct">{{ form.bank_mix_pct.label }}</label>
+            <div class="range-row"><input type="range" id="id_bank_mix_pct" name="bank_mix_pct" min="0" max="100" step="10" value="{{ form.bank_mix_pct.value }}" data-out="out-bank" data-suffix="%"><output id="out-bank"></output></div>
+            <span class="help">{% translate "Approved bank questions of the same skill and difficulty are reused first; AI drafts the rest." %}</span>{{ form.bank_mix_pct.errors }}</div>
+          <div class="field" style="justify-content:center">{% include "components/field.html" with field=form.negative_marking %}</div>
+          {% include "components/field.html" with field=form.ai_instruction cls="span-2" %}
+        </div>
+      </section>
+    </div>
+
+    <aside class="setup-aside stack">
+      <section class="card">
+        <div class="card-head"><div><h3>{% translate "Proctoring profile" %}</h3><p class="xs subtle" style="margin:4px 0 0">{% translate "Pre-filled from your organisation defaults. Frozen when the assessment is sent." %}</p></div>{% icon 'shield-check' 22 %}</div>
+        {% include "assessments/_proctoring_fields.html" with pform=pform locked=False %}
+      </section>
+      <button class="btn btn-primary btn-lg btn-block" type="submit"><span class="spinner"></span>{% icon 'sparkles' 18 %} {% translate "Generate paper" %}</button>
+      <p class="xs subtle center">{% translate "A 20-question paper is usually ready within a minute. You review every question before anything is sent." %}</p>
+    </aside>
+  </div>
+</form>
+{% endblock %}

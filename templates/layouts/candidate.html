@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body %}
+<header class="cand-top">
+  <a class="brand" href="{% if request.candidate %}{% url 'candidate:home' %}{% else %}{% url 'candidate:login' %}{% endif %}" style="padding:0">
+    <span class="brand-mark is-product"><img src="{% static 'img/pramanix-mark.png' %}" alt="Pramanix"></span><span>Pramanix</span>
+  </a>
+  <div class="row" style="gap:6px">
+    <div class="dropdown">
+      <button class="btn btn-ghost btn-sm" data-dropdown>{% icon 'globe' 16 %} {{ LANGUAGE_CODE|upper }}</button>
+      <div class="dropdown-menu" style="max-height:360px;overflow:auto">
+        {% get_available_languages as langs %}
+        {% for code, name in langs %}
+        <form method="post" action="{% url 'set_language' %}">{% csrf_token %}
+          <input type="hidden" name="language" value="{{ code }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="dropdown-item" type="submit">{{ name }}</button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-icon" data-theme-toggle aria-label="{% translate 'Toggle theme' %}">{% icon 'moon' %}</button>
+    {% if request.candidate %}
+    <div class="dropdown">
+      <button class="btn btn-ghost btn-sm" data-dropdown><span class="avatar" style="width:28px;height:28px;font-size:.7rem">{{ request.candidate.name|default:request.candidate.email|initials }}</span></button>
+      <div class="dropdown-menu">
+        <div class="dropdown-item subtle small">{{ request.candidate.email }}</div>
+        <a class="dropdown-item" href="{% url 'candidate:account' %}">{% icon 'user' 16 %} {% translate "My account" %}</a>
+        <form method="post" action="{% url 'candidate:logout' %}">{% csrf_token %}<button class="dropdown-item" type="submit">{% icon 'log-out' 16 %} {% translate "Sign out" %}</button></form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</header>
+<main class="cand-main animate-in">
+  {% block content %}{% endblock %}
+</main>
+<footer class="powered-by center" style="padding:var(--s5) var(--s4)">© Pramanix · {% blocktranslate with name="Blue Link Technology" %}Powered by <strong>{{ name }}</strong>{% endblocktranslate %}</footer>
+{% endblock %}

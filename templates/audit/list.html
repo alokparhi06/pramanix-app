@@ -1,0 +1,76 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Audit log" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/org.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Audit log" %}</h1><p>{% translate "Every staff action that changes data, every sign-in and every support access." %}</p></div>
+  <a class="btn" href="{% url 'audit:export' %}{% if query %}?{{ query }}{% endif %}">{% icon 'download' 16 %} {% translate "Export CSV" %}</a>
+</div>
+
+<form class="card card-tight filter-bar" method="get" style="margin-bottom:16px">
+  <div class="field"><label for="f-actor">{% translate "Actor" %}</label>
+    <input type="search" id="f-actor" name="actor" value="{{ filters.actor }}" placeholder="{% translate 'Email contains…' %}"></div>
+  <div class="field"><label for="f-action">{% translate "Action" %}</label>
+    <select id="f-action" name="action"><option value="">{% translate "All actions" %}</option>
+      {% for p in prefixes %}<option value="{{ p }}" {% if p == filters.action %}selected{% endif %}>{{ p }}*</option>{% endfor %}
+      {% if filters.action and filters.action not in prefixes %}<option value="{{ filters.action }}" selected>{{ filters.action }}</option>{% endif %}
+    </select></div>
+  <div class="field"><label for="f-entity">{% translate "Entity" %}</label>
+    <select id="f-entity" name="entity"><option value="">{% translate "All entities" %}</option>
+      {% for e in entities %}<option value="{{ e }}" {% if e == filters.entity %}selected{% endif %}>{{ e }}</option>{% endfor %}
+    </select></div>
+  <div class="field"><label for="f-from">{% translate "From" %}</label><input type="date" id="f-from" name="date_from" value="{{ filters.date_from }}"></div>
+  <div class="field"><label for="f-to">{% translate "To" %}</label><input type="date" id="f-to" name="date_to" value="{{ filters.date_to }}"></div>
+  <div class="row" style="gap:6px"><button class="btn btn-primary" type="submit">{% icon 'filter' 16 %} {% translate "Filter" %}</button>
+    {% if query %}<a class="btn btn-ghost" href="{% url 'audit:list' %}">{% translate "Clear" %}</a>{% endif %}</div>
+</form>
+
+<div class="card card-flush">
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "When" %}</th><th>{% translate "Actor" %}</th><th>{% translate "Action" %}</th><th>{% translate "Entity" %}</th><th>{% translate "IP" %}</th><th></th></tr></thead>
+    <tbody class="stagger">
+    {% for row in rows %}{% with log=row.log %}
+      <tr class="audit-row" data-audit-row tabindex="0">
+        <td class="small" title="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"j M Y, H:i" }}<div class="xs subtle">{{ log.created_at|timesince }}</div></td>
+        <td><div class="small bold">{{ log.actor_email|default:"—" }}</div><div class="xs subtle">{{ log.get_actor_type_display }}</div></td>
+        <td><span class="action-code">{{ log.action }}</span></td>
+        <td class="small">{% if log.entity_type %}{{ log.entity_type }}<div class="xs subtle mono">{{ log.entity_id|truncatechars:14 }}</div>{% else %}—{% endif %}</td>
+        <td class="small mono">{{ log.ip|default:"—" }}</td>
+        <td class="right">{% icon 'chevron-right' 16 %}
+          <template>
+            <dl class="kv">
+              <dt>{% translate "When" %}</dt><dd>{{ log.created_at|date:"j M Y, H:i:s e" }}</dd>
+              <dt>{% translate "Actor" %}</dt><dd>{{ log.actor_email|default:"—" }} ({{ log.get_actor_type_display }})</dd>
+              <dt>{% translate "Action" %}</dt><dd><span class="action-code">{{ log.action }}</span></dd>
+              <dt>{% translate "Entity" %}</dt><dd>{{ log.entity_type|default:"—" }} <span class="mono xs">{{ log.entity_id }}</span></dd>
+              <dt>{% translate "IP" %}</dt><dd class="mono">{{ log.ip|default:"—" }}</dd>
+              <dt>{% translate "Browser" %}</dt><dd class="xs">{{ log.user_agent|default:"—" }}</dd>
+            </dl>
+            <div><div class="bold small" style="margin-bottom:6px">{% translate "Detail" %}</div><pre class="code-block">{{ row.detail_json }}</pre></div>
+          </template>
+        </td>
+      </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="pagination">
+    <span class="xs subtle grow">{% blocktranslate count n=total %}{{ n }} entry{% plural %}{{ n }} entries{% endblocktranslate %}</span>
+    {% if page.has_previous %}<a class="btn btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.previous_page_number }}">{% icon 'chevron-left' 14 %} {% translate "Previous" %}</a>{% endif %}
+    <span class="small">{% blocktranslate with p=page.number t=page.paginator.num_pages %}Page {{ p }} of {{ t }}{% endblocktranslate %}</span>
+    {% if page.has_next %}<a class="btn btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.next_page_number }}">{% translate "Next" %} {% icon 'chevron-right' 14 %}</a>{% endif %}
+  </div>
+  {% else %}
+  <div class="empty"><span class="empty-icon">{% icon 'history' 28 %}</span><strong>{% translate "No entries" %}</strong>
+    <span class="small">{% translate "Nothing matches these filters." %}</span></div>
+  {% endif %}
+</div>
+
+<dialog class="drawer" id="audit-drawer" aria-label="{% translate 'Audit entry' %}">
+  <div class="drawer-head"><h3 style="margin:0">{% translate "Audit entry" %}</h3>
+    <button class="btn btn-ghost btn-icon" data-close-modal aria-label="{% translate 'Close' %}">{% icon 'x' %}</button></div>
+  <div class="drawer-body" data-drawer-content></div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/org.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,7 @@
+<div class="card card-tight animate-in" style="background:var(--surface-2);border:0">
+  <div class="kpi">
+    <span class="kpi-label">{% icon 'clock' 14 %} {% blocktranslate %}Due at {{ days }} days{% endblocktranslate %}</span>
+    <span class="kpi-value" data-count="{{ due }}">{{ due }}</span>
+    <span class="xs subtle">{% blocktranslate count n=due %}candidate would be anonymised at the next nightly run.{% plural %}candidates would be anonymised at the next nightly run.{% endblocktranslate %}</span>
+  </div>
+</div>

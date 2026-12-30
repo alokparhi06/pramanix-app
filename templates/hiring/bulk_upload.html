@@ -1,0 +1,29 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Bulk upload" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'hiring:jd_list' %}">{% translate "Job descriptions" %}</a> {% icon 'chevron-right' 12 %}
+  <a href="{% url 'hiring:jd_detail' jd.pk %}">{{ jd.title }}</a> {% icon 'chevron-right' 12 %} {% translate "Bulk upload" %}</div>
+<div class="page-head">
+  <div><h1>{% translate "Bulk upload resumes" %}</h1>
+    <p>{% blocktranslate with n=max_files %}Up to {{ n }} PDF or DOCX resumes (5 MB each), or one zip file. Each resume is parsed, de-duplicated by email and scored against this JD.{% endblocktranslate %}</p></div>
+</div>
+{% if error %}<div class="alert alert-danger animate-in" style="margin-bottom:16px">{% icon 'alert-triangle' %}<div>{{ error }}</div></div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card stack" data-bulk-upload data-max="{{ max_files }}">{% csrf_token %}
+  <label class="dropzone hr-dropzone-lg" for="bulk-files">
+    <span class="empty-icon">{% icon 'upload' 28 %}</span>
+    <strong>{% translate "Drop resumes or a zip here, or click to choose" %}</strong>
+    <span class="xs subtle">{% translate "PDF, DOCX or ZIP" %}</span>
+    <span class="small bold" data-file-name></span>
+    <input type="file" name="files" id="bulk-files" multiple accept=".pdf,.docx,.zip" required>
+  </label>
+  <ul class="hr-file-list" data-file-list></ul>
+  <p class="xs" data-file-limit hidden style="color:var(--danger)">{% blocktranslate with n=max_files %}Too many files: choose at most {{ n }}.{% endblocktranslate %}</p>
+  <div class="row" style="justify-content:flex-end">
+    <a class="btn btn-ghost" href="{% url 'hiring:jd_detail' jd.pk %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit" data-bulk-submit><span class="spinner"></span> {% icon 'upload' 16 %} {% translate "Upload and scan" %}</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hiring.js' %}" defer></script>{% endblock %}

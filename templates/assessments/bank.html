@@ -1,0 +1,83 @@
+{% extends "assessments/_base.html" %}{% load assess_ui %}
+{% block title %}{% translate "Question bank" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Question bank" %}</h1><p>{% translate "Every approved question, reused in new papers. Retire weak ones using the answer statistics." %}</p></div>
+</div>
+
+<div class="grid grid-3 stagger" style="margin-bottom:20px">
+  <div class="card card-tight kpi"><span class="kpi-label">{% icon 'check-circle' 16 %} {% translate "Approved" %}</span><span class="kpi-value" data-count="{{ stats.approved }}">0</span></div>
+  <div class="card card-tight kpi"><span class="kpi-label">{% icon 'code' 16 %} {% translate "Coding problems" %}</span><span class="kpi-value" data-count="{{ stats.coding }}">0</span></div>
+  <div class="card card-tight kpi"><span class="kpi-label">{% icon 'x-circle' 16 %} {% translate "Retired" %}</span><span class="kpi-value" data-count="{{ stats.retired }}">0</span></div>
+</div>
+
+<form class="filter-bar card card-tight" method="get" style="margin-bottom:16px">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="{% translate 'Search questions…' %}" aria-label="{% translate 'Search' %}">
+  <select name="skill" aria-label="{% translate 'Skill' %}"><option value="">{% translate "All skills" %}</option>{% for s in skills %}<option value="{{ s }}" {% if s == f.skill %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <select name="type" aria-label="{% translate 'Type' %}"><option value="">{% translate "All types" %}</option>
+    <option value="mcq_single" {% if f.type == "mcq_single" %}selected{% endif %}>{% translate "Single choice" %}</option>
+    <option value="mcq_multi" {% if f.type == "mcq_multi" %}selected{% endif %}>{% translate "Multiple choice" %}</option>
+    <option value="true_false" {% if f.type == "true_false" %}selected{% endif %}>{% translate "True / False" %}</option>
+    <option value="coding" {% if f.type == "coding" %}selected{% endif %}>{% translate "Coding" %}</option></select>
+  <select name="difficulty" aria-label="{% translate 'Difficulty' %}"><option value="">{% translate "All difficulties" %}</option>
+    <option value="easy" {% if f.difficulty == "easy" %}selected{% endif %}>{% translate "Easy" %}</option>
+    <option value="medium" {% if f.difficulty == "medium" %}selected{% endif %}>{% translate "Medium" %}</option>
+    <option value="hard" {% if f.difficulty == "hard" %}selected{% endif %}>{% translate "Hard" %}</option></select>
+  <select name="status" aria-label="{% translate 'Status' %}">
+    <option value="approved" {% if status == "approved" %}selected{% endif %}>{% translate "Approved" %}</option>
+    <option value="retired" {% if status == "retired" %}selected{% endif %}>{% translate "Retired" %}</option>
+    <option value="all" {% if status == "all" %}selected{% endif %}>{% translate "All" %}</option></select>
+  <select name="sort" aria-label="{% translate 'Sort' %}">
+    <option value="">{% translate "Newest" %}</option>
+    <option value="pvalue" {% if sort == "pvalue" %}selected{% endif %}>{% translate "Hardest first (p-value)" %}</option>
+    <option value="served" {% if sort == "served" %}selected{% endif %}>{% translate "Most served" %}</option>
+    <option value="skill" {% if sort == "skill" %}selected{% endif %}>{% translate "Skill" %}</option></select>
+  <button class="btn btn-soft" type="submit">{% icon 'filter' 16 %} {% translate "Filter" %}</button>
+</form>
+
+<div class="card card-flush">
+{% if page.object_list %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Question" %}</th><th>{% translate "Skill" %}</th><th>{% translate "Difficulty" %}</th><th>{% translate "Answered correctly" %}</th><th class="right">{% translate "Served" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
+    <tbody class="stagger">
+    {% for q in page.object_list %}
+      {% with pv=q|pvalue_pct %}
+      <tr>
+        <td style="max-width:460px"><a href="#" data-drawer-url="{% url 'assessments:bank_preview' q.pk %}" class="bold" style="color:var(--text)">{% if q.type == "coding" %}{% icon 'code' 14 %} {{ q.title|default:q.text|truncatechars:90 }}{% else %}{{ q.text|truncatechars:110 }}{% endif %}</a>
+          <div class="xs subtle">{% if q.source == "ai" %}{% translate "AI" %}{% elif q.source == "bank" %}{% translate "Bank" %}{% else %}{% translate "Manual" %}{% endif %} · {{ q.language|upper }}{% if q.approved_at %} · {{ q.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}</div></td>
+        <td><span class="chip xs">{{ q.skill_name }}</span></td>
+        <td>{% badge q.difficulty %}</td>
+        <td>{% if pv != None %}<span class="pv{% if pv < 30 %} is-hard{% elif pv > 85 %} is-easy{% endif %}"><span class="progress"><span style="width:{{ pv }}%"></span></span><span class="small bold">{{ pv }}%</span></span>{% else %}<span class="subtle small">—</span>{% endif %}</td>
+        <td class="right">{{ q.times_served }}</td>
+        <td>{% badge q.status %}</td>
+        <td class="right nowrap">
+          <button class="btn btn-ghost btn-sm btn-icon" type="button" data-drawer-url="{% url 'assessments:bank_preview' q.pk %}" aria-label="{% translate 'Preview' %}" data-tip="{% translate 'Preview' %}">{% icon 'eye' 16 %}</button>
+          {% if request.user.is_org_admin %}
+          <form method="post" action="{% url 'assessments:bank_status' q.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% if q.status == "approved" %}<button class="btn btn-ghost btn-sm" name="action" value="retire" data-confirm="{% translate 'Retire this question? It will no longer be used in new papers.' %}">{% icon 'x-circle' 14 %} {% translate "Retire" %}</button>
+            {% else %}<button class="btn btn-ghost btn-sm" name="action" value="restore">{% icon 'refresh' 14 %} {% translate "Restore" %}</button>{% endif %}
+          </form>{% endif %}
+        </td>
+      </tr>
+      {% endwith %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if page.has_other_pages %}
+  <div class="pagination">
+    {% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}&q={{ f.q|urlencode }}&skill={{ f.skill|urlencode }}&type={{ f.type }}&difficulty={{ f.difficulty }}&status={{ status }}&sort={{ sort }}">{% icon 'chevron-left' 14 %}</a>{% endif %}
+    <span class="small muted">{% blocktranslate with n=page.number t=page.paginator.num_pages %}Page {{ n }} of {{ t }}{% endblocktranslate %}</span>
+    {% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}&q={{ f.q|urlencode }}&skill={{ f.skill|urlencode }}&type={{ f.type }}&difficulty={{ f.difficulty }}&status={{ status }}&sort={{ sort }}">{% icon 'chevron-right' 14 %}</a>{% endif %}
+  </div>{% endif %}
+{% else %}
+  <div class="empty"><div class="empty-icon">{% icon 'layers' 28 %}</div><h3>{% translate "The bank is empty" %}</h3>
+    <p class="small">{% translate "Questions are added here when a paper is approved." %}</p></div>
+{% endif %}
+</div>
+
+<div class="drawer-scrim" id="pmx-drawer-scrim"></div>
+<aside class="drawer" id="pmx-drawer" aria-hidden="true" aria-label="{% translate 'Question preview' %}">
+  <div class="drawer-head"><h3 style="margin:0">{% translate "Question preview" %}</h3><button class="btn btn-ghost btn-icon btn-sm" type="button" data-drawer-close aria-label="{% translate 'Close' %}">{% icon 'x' 16 %}</button></div>
+  <div class="drawer-body"></div>
+</aside>
+{% endblock %}

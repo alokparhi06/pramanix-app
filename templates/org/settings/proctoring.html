@@ -1,0 +1,29 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card settings-card">
+    <div class="card-head"><h3>{% translate "Proctoring defaults" %}</h3>{% icon 'camera' 18 %}</div>
+    <p class="section-intro">{% translate "Each assessment's proctoring profile starts from these defaults and is frozen when the assessment is sent. Face detection and audio checks run in the candidate's browser." %}</p>
+    {% for layer in form.layers %}
+    <div class="layer-card" data-layer-card>
+      <div class="layer-head">
+        <span class="layer-num">{% icon layer.icon 20 %}</span>
+        <div class="grow"><div class="bold">{{ layer.toggle.label }}</div><div class="xs subtle">{{ layer.desc }}</div></div>
+        <label class="switch" data-layer-toggle>{{ layer.toggle }}<span class="sr-only">{{ layer.toggle.label }}</span></label>
+      </div>
+      {% if layer.settings %}
+      <div class="layer-body">
+        {% for f in layer.settings %}{% include "components/field.html" with field=f %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Media retention" %}</h3>{% icon 'clock' 18 %}</div>
+    <p class="section-intro">{% translate "Separate from candidate data retention. A nightly job deletes expired snapshots and reference photos, and Org Admins get a weekly summary." %}</p>
+    <div style="max-width:360px">{% include "components/field.html" with field=form.proctoring_retention_days %}</div>
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Save proctoring defaults" %}</button></div>
+</form>
+{% endblock %}

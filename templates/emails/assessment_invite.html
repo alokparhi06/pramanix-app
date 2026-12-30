@@ -1,0 +1,10 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p>{% blocktranslate with name=candidate_name %}Hi {{ name }},{% endblocktranslate %}</p>
+<p>{% if role_title %}{% blocktranslate with org=org_name role=role_title %}{{ org }} invites you to take an online assessment for the {{ role }} role.{% endblocktranslate %}{% else %}{% blocktranslate with org=org_name %}{{ org }} invites you to take an online assessment.{% endblocktranslate %}{% endif %}</p>
+{% include "emails/assessment_facts_partial.html" %}
+{% if message %}<p style="padding:12px 16px;background:#f6f7fb;border-radius:10px;white-space:pre-wrap">{{ message }}</p>{% endif %}
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand_color|default:'#5b5bf6' }};color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">{% translate "Start assessment" %}</a></p>
+<p style="color:#7b8199;font-size:13px">{% translate "The link is personal. You will confirm your email with a one-time code before you begin. Use a desktop browser with a stable connection." %}</p>
+{% if hr_contact %}<p style="color:#7b8199;font-size:13px">{% blocktranslate with c=hr_contact %}Questions? Contact {{ c }}.{% endblocktranslate %}</p>{% endif %}
+{% endblock %}

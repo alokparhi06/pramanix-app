@@ -1,0 +1,6 @@
+<table cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px">
+  <tr><td style="color:#7b8199;padding:3px 16px 3px 0">{% translate "Assessment" %}</td><td style="font-weight:600">{{ assessment_title }}</td></tr>
+  <tr><td style="color:#7b8199;padding:3px 16px 3px 0">{% translate "Duration" %}</td><td style="font-weight:600">{% blocktranslate with d=duration %}{{ d }} minutes{% endblocktranslate %}</td></tr>
+  <tr><td style="color:#7b8199;padding:3px 16px 3px 0">{% translate "Questions" %}</td><td style="font-weight:600">{{ question_count }}</td></tr>
+  <tr><td style="color:#7b8199;padding:3px 16px 3px 0">{% translate "Complete by" %}</td><td style="font-weight:600">{{ deadline }} ({{ timezone }})</td></tr>
+</table>

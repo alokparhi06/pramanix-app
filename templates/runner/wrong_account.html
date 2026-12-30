@@ -1,0 +1,12 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "Different account" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block content %}
+<div class="card empty animate-in cand-narrow">
+  <div class="empty-icon">{% icon 'user' 28 %}</div>
+  <h1 style="font-size:1.4rem">{% translate "This invitation is for another email" %}</h1>
+  <p class="muted">{% blocktranslate %}You are signed in as {{ request.candidate.email }}, but this assessment was sent to {{ expected }}. Sign out and sign in with that address.{% endblocktranslate %}</p>
+  <form method="post" action="{% url 'candidate:logout' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% icon 'log-out' 16 %} {% translate "Sign out" %}</button></form>
+</div>
+{% endblock %}

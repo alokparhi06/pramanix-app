@@ -1,0 +1,49 @@
+<nav class="tabs" aria-label="{% translate 'Filter by status' %}">
+  {% for value, label, count in tabs %}
+  <a class="tab {% if status == value %}is-active{% endif %}" href="?status={{ value }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+     hx-get="?status={{ value }}{% if q %}&q={{ q|urlencode }}{% endif %}" hx-target="#jd-results" hx-push-url="true"
+     data-status-tab="{{ value }}">{{ label }} <span class="hr-count">{{ count }}</span></a>
+  {% endfor %}
+</nav>
+{% if page.object_list %}
+<div class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr>
+      <th>{% translate "Role" %}</th><th>{% translate "Status" %}</th><th>{% translate "Owner" %}</th>
+      <th class="right">{% translate "Candidates" %}</th><th>{% translate "Created" %}</th><th></th>
+    </tr></thead>
+    <tbody class="stagger">
+    {% for jd in page.object_list %}
+      <tr data-href="{% url 'hiring:jd_detail' jd.pk %}">
+        <td>
+          <div class="row" style="gap:12px">
+            <span class="kpi-icon hr-jd-icon">{% icon 'briefcase' 18 %}</span>
+            <div>
+              <a class="bold" href="{% url 'hiring:jd_detail' jd.pk %}">{{ jd.title }}</a>
+              <div class="xs subtle">{% if jd.department %}{{ jd.department }}{% endif %}{% if jd.department and jd.location %} · {% endif %}{% if jd.location %}{{ jd.location }}{% endif %}{% if jd.department or jd.location %} · {% endif %}{{ jd.experience_min|floatformat:"-1" }}–{{ jd.experience_max|floatformat:"-1" }} {% translate "yrs" %}</div>
+            </div>
+          </div>
+        </td>
+        <td>{% badge jd.status jd.get_status_display %}{% if jd.extraction_status == "pending" %} <span class="badge badge-warning hr-pulse">{% translate "Extracting" %}</span>{% endif %}</td>
+        <td><div class="row" style="gap:8px"><span class="avatar" style="width:28px;height:28px;font-size:.7rem">{{ jd.owner.name|initials }}</span><span class="small">{{ jd.owner.name }}</span></div></td>
+        <td class="right"><span class="bold">{{ jd.n_candidates }}</span></td>
+        <td class="small muted nowrap">{{ jd.created_at|date:"d M Y" }}</td>
+        <td class="right nowrap">
+          <a class="btn btn-ghost btn-sm btn-icon" href="{% url 'hiring:jd_edit' jd.pk %}" title="{% translate 'Edit' %}" aria-label="{% translate 'Edit' %}">{% icon 'edit' 16 %}</a>
+          <form method="post" action="{% url 'hiring:jd_duplicate' jd.pk %}" style="display:inline">{% csrf_token %}
+            <button class="btn btn-ghost btn-sm btn-icon" title="{% translate 'Duplicate' %}" aria-label="{% translate 'Duplicate' %}">{% icon 'copy' 16 %}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "hiring/_pagination.html" %}
+</div>
+{% else %}
+<div class="card"><div class="empty">
+  <div class="empty-icon">{% icon 'search' 28 %}</div>
+  <h3>{% translate "No matching JDs" %}</h3>
+  <p>{% translate "Try a different search or status." %}</p>
+</div></div>
+{% endif %}

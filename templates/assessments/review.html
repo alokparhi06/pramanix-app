@@ -1,0 +1,107 @@
+{% extends "assessments/_base.html" %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:list' %}">{% translate "Assessments" %}</a> {% icon 'chevron-right' 12 %} {{ a.title|truncatechars:60 }}</div>
+<div class="page-head">
+  <div>
+    <div class="row" style="gap:10px"><h1 style="margin:0">{{ a.title }}</h1>{% badge a.status %}</div>
+    <p>{{ purpose_label }}{% if a.org_candidate %} · {{ a.org_candidate.name }}{% endif %}{% if a.jd %} · {{ a.jd.title }}{% endif %} · {{ a.language|upper }}</p>
+  </div>
+  <div class="row">
+    {% if frozen %}
+      <form method="post" action="{% url 'assessments:duplicate' a.pk %}">{% csrf_token %}<button class="btn" type="submit"><span class="spinner"></span>{% icon 'copy' 16 %} {% translate "Duplicate as new" %}</button></form>
+      {% if a.status == "approved" %}<a class="btn btn-primary" href="{% url 'assessments:send' a.pk %}">{% icon 'send' 16 %} {% translate "Send to candidate" %}</a>{% endif %}
+    {% else %}
+      <div class="stepper">
+        <div class="step is-done"><span class="step-dot">{% icon 'check' 14 %}</span> {% translate "Set up" %}</div><span class="step-line"></span>
+        <div class="step is-done"><span class="step-dot">{% icon 'check' 14 %}</span> {% translate "Generate" %}</div><span class="step-line"></span>
+        <div class="step is-current"><span class="step-dot">3</span> {% translate "Review" %}</div><span class="step-line"></span>
+        <div class="step"><span class="step-dot">4</span> {% translate "Send" %}</div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if new_link %}
+<div class="alert alert-success animate-in" style="margin-bottom:16px">{% icon 'link' %}
+  <div class="grow"><strong>{% blocktranslate with name=new_link.name %}New link for {{ name }}{% endblocktranslate %}</strong>
+    <div class="new-link"><input type="text" readonly value="{{ new_link.link }}" aria-label="{% translate 'Candidate link' %}"><button class="btn btn-sm" type="button" data-copy="{{ new_link.link }}" data-copy-msg="{% translate 'Link copied' %}">{% icon 'copy' 14 %} {% translate "Copy" %}</button></div></div>
+</div>
+{% endif %}
+
+{% if frozen %}
+<div class="frozen-ribbon animate-in">{% icon 'lock' 18 %}
+  <span>{% blocktranslate with d=a.approved_at|date:"DATETIME_FORMAT" by=a.approved_by.name|default:"—" %}Approved {{ d }} by {{ by }}. The paper is frozen; duplicate it to make changes.{% endblocktranslate %}</span></div>
+{% endif %}
+
+<div class="split">
+  <div id="paper">{% include "assessments/_paper.html" %}</div>
+
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h3>{% translate "Settings" %}</h3>{% icon 'settings' 18 %}</div>
+      <dl class="kv">
+        <dt>{% translate "Duration" %}</dt><dd>{{ a.duration_min }} {% translate "min" %}</dd>
+        <dt>{% translate "Pass threshold" %}</dt><dd>{{ a.pass_threshold }}%</dd>
+        <dt>{% translate "Difficulty" %}</dt><dd>{% badge a.difficulty_profile %} <span class="xs subtle">{{ a.difficulty_mix.easy }}/{{ a.difficulty_mix.medium }}/{{ a.difficulty_mix.hard }}</span></dd>
+        <dt>{% translate "Negative marking" %}</dt><dd>{% if a.negative_marking %}{% translate "On (−25%)" %}{% else %}{% translate "Off" %}{% endif %}</dd>
+        <dt>{% translate "Bank share" %}</dt><dd>{{ a.bank_mix_pct }}%</dd>
+        <dt>{% translate "Created by" %}</dt><dd>{{ a.created_by.name }}</dd>
+      </dl>
+      {% if a.skills %}<div class="chips" style="margin-top:12px">{% for s in a.skills %}<span class="chip xs">{% if s.type == "coding" %}{% icon 'code' 12 %}{% endif %}{{ s.name }} · {{ s.count }}</span>{% endfor %}</div>{% endif %}
+    </section>
+
+    {% if a.status == "approved" or a.status == "archived" %}
+    <section class="card" id="invitations">
+      <div class="card-head"><h3>{% translate "Invitations" %}</h3><span class="badge badge-neutral">{{ invitations|length }}</span></div>
+      {% for inv in invitations %}
+      <div class="inv-row">
+        <div style="min-width:0">
+          <div class="row" style="gap:8px"><span class="bold small">{{ inv.org_candidate.name }}</span>{% badge inv.status %}</div>
+          <div class="xs subtle">{{ inv.org_candidate.email }}</div>
+          {% if inv.status == "pending" %}<div class="countdown" data-expires="{{ inv.expires_at|date:'c' }}">{{ inv.expires_at|timeuntil }}</div>
+          {% elif inv.status == "superseded" %}<div class="xs subtle">{% translate "Re-issued:" %} {{ inv.reissue_reason|default:"" }}</div>
+          {% elif inv.consent_declined_at %}<div class="xs" style="color:var(--danger)">{% translate "Consent declined" %}</div>{% endif %}
+          {% if inv.reissue_reason and inv.status != "superseded" %}<div class="xs subtle">{% translate "Re-issue reason:" %} {{ inv.reissue_reason }}</div>{% endif %}
+        </div>
+        <div class="row" style="gap:4px">
+          {% if inv.copy_link %}<button class="btn btn-ghost btn-sm btn-icon" type="button" data-copy="{{ inv.copy_link }}" data-copy-msg="{% translate 'Link copied' %}" aria-label="{% translate 'Copy link' %}" data-tip="{% translate 'Copy link' %}">{% icon 'copy' 14 %}</button>{% endif %}
+          {% if inv.status != "superseded" %}<button class="btn btn-ghost btn-sm btn-icon" type="button" data-open-modal="reissue-{{ inv.pk }}" aria-label="{% translate 'Re-issue' %}" data-tip="{% translate 'Re-issue' %}">{% icon 'refresh' 14 %}</button>{% endif %}
+        </div>
+      </div>
+      {% if inv.status != "superseded" %}
+      <dialog class="modal" id="reissue-{{ inv.pk }}">
+        <form method="post" action="{% url 'assessments:reissue' inv.pk %}">{% csrf_token %}
+          <div class="modal-body stack">
+            <h3>{% blocktranslate with name=inv.org_candidate.name %}Re-issue the link for {{ name }}{% endblocktranslate %}</h3>
+            <p class="small muted">{% translate "The old link stops working at once. An attempt in progress is submitted automatically and stays visible in results." %}</p>
+            <div class="field"><label for="reason-{{ inv.pk }}">{% translate "Reason" %}</label><textarea id="reason-{{ inv.pk }}" name="reason" rows="2" maxlength="500" required></textarea></div>
+          </div>
+          <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close-modal>{% translate "Cancel" %}</button>
+            <button class="btn btn-primary" type="submit"><span class="spinner"></span>{% icon 'send' 16 %} {% translate "Re-issue link" %}</button></div>
+        </form>
+      </dialog>
+      {% endif %}
+      {% empty %}
+      <div class="empty" style="padding:24px 8px"><div class="empty-icon">{% icon 'send' 24 %}</div><p class="small">{% translate "Not sent yet." %}</p>
+        {% if a.status == "approved" %}<a class="btn btn-primary btn-sm" href="{% url 'assessments:send' a.pk %}">{% icon 'send' 14 %} {% translate "Send now" %}</a>{% endif %}</div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-head"><div><h3>{% translate "Proctoring profile" %}</h3>
+        <p class="xs subtle" style="margin:4px 0 0">{% if prof.frozen_at %}{% blocktranslate with d=prof.frozen_at|date:"SHORT_DATETIME_FORMAT" %}Frozen when first sent ({{ d }}).{% endblocktranslate %}{% else %}{% translate "Editable until the assessment is sent." %}{% endif %}</p></div>
+        {% if prof.frozen_at %}{% icon 'lock' 18 %}{% else %}{% icon 'shield-check' 18 %}{% endif %}</div>
+      <form method="post" action="{% url 'assessments:proctoring' a.pk %}">{% csrf_token %}
+        {% include "assessments/_proctoring_fields.html" with pform=pform locked=prof.frozen_at %}
+        {% if not prof.frozen_at %}<button class="btn btn-soft btn-block" type="submit" style="margin-top:12px"><span class="spinner"></span>{% icon 'check' 16 %} {% translate "Save proctoring" %}</button>{% endif %}
+      </form>
+    </section>
+  </aside>
+</div>
+
+<dialog class="modal modal-wide" id="bank-modal" data-close-on-success>
+  <div id="bank-modal-body"><div class="modal-body"><div class="skeleton" style="height:22px;width:40%"></div><div class="skeleton" style="height:180px;margin-top:16px"></div></div></div>
+</dialog>
+{% endblock %}

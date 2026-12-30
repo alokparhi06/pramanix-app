@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Support session ended" %}{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:grid;place-items:center;padding:24px">
+  <div class="empty animate-in">
+    <div class="empty-icon">{% icon 'shield-check' 28 %}</div>
+    <h2>{% translate "Support session ended" %}</h2>
+    <p class="muted">{% translate "You have left read-only support access. Request a new session from the Product Admin if you need access again." %}</p>
+  </div>
+</div>
+{% endblock %}

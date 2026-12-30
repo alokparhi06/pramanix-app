@@ -1,0 +1,25 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{{ section_title }} · {% translate "Settings" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/org.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'org:settings' %}">{% translate "Settings" %}</a> {% icon 'chevron-right' 12 %} <span>{{ section_title }}</span></div>
+    <h1>{% translate "Organisation settings" %}</h1>
+    <p>{% translate "Only Org Admins can change these. Every change is recorded in the audit log." %}</p>
+  </div>
+</div>
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="{% translate 'Settings sections' %}">
+    {% for key, title, ic in sections %}
+    <a href="{% if key == 'general' %}{% url 'org:settings' %}{% else %}{% url 'org:section' key %}{% endif %}" class="{% if key == section %}is-active{% endif %}"
+       {% if key == section %}aria-current="page"{% endif %}>{% icon ic 17 %} {{ title }}</a>
+    {% endfor %}
+  </nav>
+  <div class="animate-in">
+    {% block section %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/org.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Something went wrong" %}{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:grid;place-items:center;padding:24px">
+  <div class="empty animate-in">
+    <div class="empty-icon">{% icon 'alert-triangle' 28 %}</div>
+    <div class="subtle bold" style="font:800 3rem var(--font-display);opacity:.25">500</div>
+    <h2>{% translate "Something went wrong" %}</h2>
+    <p class="muted">{% translate "We have been notified. Please try again in a moment." %}</p>
+    <a class="btn btn-primary" href="/">{% icon 'home' 16 %} {% translate "Go home" %}</a>
+  </div>
+</div>
+{% endblock %}

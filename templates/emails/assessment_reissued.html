@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p>{% blocktranslate with name=candidate_name %}Hi {{ name }},{% endblocktranslate %}</p>
+<p>{% blocktranslate with org=org_name %}{{ org }} has issued you a new assessment link. Any earlier link no longer works.{% endblocktranslate %}</p>
+{% include "emails/assessment_facts_partial.html" %}
+{% if message %}<p style="padding:12px 16px;background:#f6f7fb;border-radius:10px;white-space:pre-wrap">{{ message }}</p>{% endif %}
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand_color|default:'#5b5bf6' }};color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">{% translate "Open new link" %}</a></p>
+{% if hr_contact %}<p style="color:#7b8199;font-size:13px">{% blocktranslate with c=hr_contact %}Questions? Contact {{ c }}.{% endblocktranslate %}</p>{% endif %}
+{% endblock %}

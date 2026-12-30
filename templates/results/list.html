@@ -1,0 +1,88 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Results" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/results.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Results" %}</h1><p>{% translate "Submitted assessments, newest first. Integrity is a signal to review, not a verdict." %}</p></div>
+  <a class="btn" href="{% url 'results:export' %}{% if querystring %}?{{ querystring }}{% endif %}">{% icon 'download' 16 %} {% translate "Export CSV" %}</a>
+</div>
+
+<form class="card card-tight res-filters" method="get" role="search">
+  <div class="res-filter-grid">
+    <label class="res-filter-q"><span class="sr-only">{% translate "Search" %}</span>
+      <input type="search" name="q" value="{{ f.q }}" placeholder="{% translate 'Name, email, assessment or verification ID' %}"></label>
+    <label><span class="xs subtle">{% translate "Job description" %}</span>
+      <select name="jd"><option value="">{% translate "All" %}</option>
+        {% for jd in jds %}<option value="{{ jd.pk }}" {% if f.jd == jd.pk|stringformat:'s' %}selected{% endif %}>{{ jd.title }}</option>{% endfor %}
+      </select></label>
+    <label><span class="xs subtle">{% translate "Status" %}</span>
+      <select name="status"><option value="">{% translate "All" %}</option>
+        {% for k, lbl in app_statuses %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select></label>
+    <label><span class="xs subtle">{% translate "Result" %}</span>
+      <select name="outcome"><option value="">{% translate "All" %}</option>
+        <option value="passed" {% if f.outcome == 'passed' %}selected{% endif %}>{% translate "Passed" %}</option>
+        <option value="failed" {% if f.outcome == 'failed' %}selected{% endif %}>{% translate "Did not pass" %}</option>
+        <option value="pending" {% if f.outcome == 'pending' %}selected{% endif %}>{% translate "Coding pending" %}</option>
+      </select></label>
+    <label><span class="xs subtle">{% translate "Band" %}</span>
+      <select name="band"><option value="">{% translate "All" %}</option>
+        {% for k, lbl in bands %}<option value="{{ k }}" {% if f.band == k %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select></label>
+    <label><span class="xs subtle">{% translate "Integrity" %}</span>
+      <select name="integrity"><option value="">{% translate "All" %}</option>
+        {% for k, lbl in integrity_labels %}<option value="{{ k }}" {% if f.integrity == k %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select></label>
+    <label><span class="xs subtle">{% translate "From" %}</span><input type="date" name="from" value="{{ f.from }}"></label>
+    <label><span class="xs subtle">{% translate "To" %}</span><input type="date" name="to" value="{{ f.to }}"></label>
+  </div>
+  <input type="hidden" name="sort" value="{{ f.sort }}">
+  <div class="row" style="justify-content:flex-end;margin-top:12px">
+    {% if has_filters %}<a class="btn btn-ghost btn-sm" href="{% url 'results:list' %}">{% icon 'x' 14 %} {% translate "Clear" %}</a>{% endif %}
+    <button class="btn btn-soft btn-sm" type="submit">{% icon 'filter' 14 %} {% translate "Apply filters" %}</button>
+  </div>
+</form>
+
+<div class="card card-flush" style="margin-top:16px">
+  {% if results %}
+  <div class="table-wrap"><table class="table res-table">
+    <thead><tr>
+      <th><a class="res-sort {{ sort_links.name.dir }}" href="{{ sort_links.name.url }}">{% translate "Candidate" %}</a></th>
+      <th>{% translate "Assessment" %}</th>
+      <th><a class="res-sort {{ sort_links.score.dir }}" href="{{ sort_links.score.url }}">{% translate "Score" %}</a></th>
+      <th>{% translate "Band" %}</th>
+      <th><a class="res-sort {{ sort_links.integrity.dir }}" href="{{ sort_links.integrity.url }}">{% translate "Integrity" %}</a></th>
+      <th>{% translate "Status" %}</th>
+      <th><a class="res-sort {{ sort_links.date.dir }}" href="{{ sort_links.date.url }}">{% translate "Submitted" %}</a></th>
+    </tr></thead>
+    <tbody class="stagger">
+    {% for r in results %}{% with inv=r.attempt.invitation %}
+      <tr data-href="{% url 'results:detail' r.attempt_id %}">
+        <td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="avatar">{{ inv.org_candidate.name|initials }}</span>
+          <div><a class="bold" href="{% url 'results:detail' r.attempt_id %}">{{ inv.org_candidate.name }}</a><div class="xs subtle">{{ inv.org_candidate.email }}</div></div></div></td>
+        <td><div class="small">{{ r.attempt.assessment.title }}</div>{% with jd=inv.application.jd|default:r.attempt.assessment.jd %}{% if jd %}<div class="xs subtle">{{ jd.title }}</div>{% endif %}{% endwith %}</td>
+        <td><div class="res-mini"><div class="progress"><span style="width:{{ r.percentage|floatformat:0 }}%"></span></div><span class="bold">{{ r.percentage|floatformat:0 }}%</span></div>
+          <div class="xs {% if r.passed %}res-pass{% else %}res-fail{% endif %}">{% if r.passed %}{% translate "Pass" %}{% else %}{% translate "Did not pass" %}{% endif %}{% if r.coding_pending %} · <span class="subtle">{% translate "coding pending" %}</span>{% endif %}</div></td>
+        <td>{% badge r.band %}</td>
+        <td>{% badge r.integrity_label %} <span class="xs subtle">{{ r.integrity_score }}</span>{% if r.similarity_flags %} <span data-tip="{% translate 'Answer pattern similar to another candidate' %}">{% icon 'flag' 14 'res-flag' %}</span>{% endif %}</td>
+        <td>{% if inv.application %}{% badge inv.application.status inv.application.get_status_display %}{% else %}<span class="subtle">—</span>{% endif %}</td>
+        <td class="small muted">{{ r.attempt.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+      </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+  {% if page.has_other_pages %}
+  <div class="pagination">
+    <span class="xs subtle">{% blocktranslate with n=page.number total=page.paginator.num_pages %}Page {{ n }} of {{ total }}{% endblocktranslate %}</span>
+    {% if page.has_previous %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.previous_page_number }}">{% icon 'chevron-left' 14 %}</a>{% endif %}
+    {% if page.has_next %}<a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.next_page_number }}">{% icon 'chevron-right' 14 %}</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty"><div class="empty-icon">{% icon 'bar-chart' 28 %}</div>
+    <h3>{% if has_filters %}{% translate "No results match these filters" %}{% else %}{% translate "No results yet" %}{% endif %}</h3>
+    <p class="small">{% translate "Results appear here as soon as a candidate submits an assessment." %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

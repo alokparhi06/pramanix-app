@@ -1,0 +1,72 @@
+/* Hiring screens (S20, S21, S30, S31, S32) — small additions on top of pramanix.css tokens. */
+.hr-toolbar { margin-bottom: var(--s4); }
+.hr-search { position: relative; max-width: 520px; }
+.hr-search input { padding-left: 38px; padding-right: 36px; }
+.hr-search-icon { position: absolute; left: 12px; top: 11px; color: var(--text-3); }
+.hr-search .spinner { position: absolute; right: 12px; top: 12px; color: var(--brand); }
+.hr-count { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; margin-left: 4px;
+  border-radius: var(--r-full); background: var(--surface-3); color: var(--text-2); font-size: .72rem; font-weight: 700; }
+.tab.is-active .hr-count { background: var(--brand-50); color: var(--brand); }
+.hr-jd-icon { width: 36px; height: 36px; transition: transform var(--t) var(--ease-spring); }
+tr:hover .hr-jd-icon { transform: rotate(-8deg) scale(1.08); }
+.hr-pulse { animation: pulse 1.4s ease-in-out infinite; }
+.hr-prewrap { white-space: pre-wrap; margin-top: var(--s3); max-height: 420px; overflow: auto; }
+.hr-jd-text summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; }
+.hr-steps { margin: var(--s3) 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.hr-jd-split { grid-template-columns: minmax(0, 1fr) 360px; }
+.hr-open-card { border-left: 3px solid var(--brand); }
+
+/* JD skills editor */
+.hr-skill-list { display: grid; gap: var(--s2); margin-bottom: var(--s4); }
+.hr-skill { padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
+.hr-skill:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.hr-skill.is-core { border-left: 3px solid var(--brand); }
+.hr-skill-meta { display: flex; gap: var(--s3); margin-top: 8px; }
+.hr-skill-meta label { display: flex; align-items: center; gap: 6px; }
+.hr-skill-meta input { width: 70px; min-height: 30px; padding: 4px 8px; font-size: .82rem; }
+.hr-imp-toggle { font-size: .74rem; }
+.hr-skill-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.hr-skill-add input[type=text] { flex: 1 1 140px; }
+.hr-skill-add select { width: auto; flex: 0 0 auto; }
+
+/* pipeline */
+.hr-pipe-head { padding: var(--s4) var(--s4) 0; border-bottom: 1px solid var(--border); }
+.hr-select-sm { width: auto; min-height: 32px; padding: 4px 10px; font-size: .82rem; }
+.hr-bulk-bar { position: sticky; top: var(--topbar-h); z-index: 5; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
+  padding: 10px var(--s4); background: var(--brand-50); border-bottom: 1px solid var(--brand-100); animation: fade-up var(--t) var(--ease); }
+.hr-bulk-bar input { min-height: 32px; padding: 4px 10px; max-width: 320px; }
+.hr-note { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.table td .score-ring .num { font-size: .95rem; }
+
+/* candidate profile */
+.hr-profile-head { background: linear-gradient(135deg, var(--brand-50), var(--surface) 60%); }
+.hr-avatar-xl { width: 72px; height: 72px; font-size: 1.4rem; box-shadow: 0 0 0 4px var(--surface), 0 0 0 6px var(--brand-100); }
+.hr-app-ring { flex-shrink: 0; }
+.hr-ring-empty { border: 2px dashed var(--border-strong); border-radius: 50%; text-align: center; padding: 8px; }
+.hr-meters { display: grid; gap: 6px; }
+.hr-meters .meter { grid-template-columns: 150px 1fr 56px; }
+.hr-meters .progress > span { transition: width 1s var(--ease); }
+.hr-cskills { display: grid; gap: 6px; margin-bottom: var(--s4); }
+.hr-cskill { display: flex; align-items: center; gap: 8px; }
+.hr-cskill .chip { flex: 1 1 auto; justify-content: flex-start; }
+.hr-years { display: flex; align-items: center; gap: 4px; }
+.hr-years input { width: 64px; min-height: 30px; padding: 4px 8px; font-size: .82rem; }
+.hr-plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+
+/* bulk */
+.hr-dropzone-lg { padding: var(--s7) var(--s5); }
+.hr-file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.hr-file-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--r-sm);
+  background: var(--surface-2); font-size: .84rem; animation: fade-up var(--t) var(--ease) both; }
+.hr-file-list li.is-bad { color: var(--danger); }
+.hr-err { color: var(--danger); }
+.hr-pending td { opacity: .7; }
+
+@media (max-width: 1100px) { .hr-jd-split { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .hr-meters .meter { grid-template-columns: 100px 1fr 48px; } }
+
+/* latest assessment status in the candidate header */
+.hr-latest { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: var(--r-full);
+  background: var(--surface-2); color: var(--text); transition: background var(--t-fast), transform var(--t-fast) var(--ease); }
+.hr-latest:hover { background: var(--brand-50); text-decoration: none; transform: translateY(-1px); }

@@ -1,0 +1,62 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Language & region" %}</h3>{% icon 'languages' 18 %}</div>
+    <p class="section-intro">{% translate "Pick the default language for your organisation and which languages staff and candidates may switch to. Every language is available." %}</p>
+    {% if form.non_field_errors %}<div class="alert alert-danger">{% icon 'alert-triangle' %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+    <div class="form-grid">
+      {% include "components/field.html" with field=form.default_language %}
+      {% include "components/field.html" with field=form.timezone %}
+    </div>
+    <div class="field{% if form.enabled_languages.errors %} has-error{% endif %}">
+      <label>{{ form.enabled_languages.label }}</label>
+      <div class="lang-picker" data-lang-picker>
+        <div class="lp-search">
+          {% icon 'search' 16 %}
+          <input type="search" data-lang-search placeholder="{% translate 'Search languages…' %}" aria-label="{% translate 'Search languages' %}">
+          <label class="check xs"><input type="checkbox" data-lang-only-selected> {% translate "Selected only" %}</label>
+          <span class="badge badge-accent"><span data-lang-count>{{ selected|length }}</span>&nbsp;{% translate "selected" %}</span>
+        </div>
+        <div class="lang-list">
+          {% for code, name in languages %}
+          <label data-lang="{{ code|lower }} {{ name|lower }}"><input type="checkbox" name="enabled_languages" value="{{ code }}" {% if code in selected %}checked{% endif %}>
+            <span>{{ name }}</span><span class="code">{{ code }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+      <span class="help">{{ form.enabled_languages.help_text }}</span>
+      {{ form.enabled_languages.errors }}
+    </div>
+    <div class="alert alert-info">{% icon 'info' %}
+      <div>{% translate "Screens show in a language only where translations of the interface text exist. Missing text falls back to English. See the translation status below." %}</div>
+    </div>
+    <div class="settings-foot" style="margin-top:0"><button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Save languages" %}</button></div>
+  </div>
+</form>
+
+<div class="card settings-card" id="translation-status">
+  <div class="card-head"><h3>{% translate "Translation status" %}</h3><span class="xs subtle">{% translate "Interface text of this installation" %}</span></div>
+  <div class="stagger">
+    {% for s in status %}
+    <div class="tr-row">
+      <div><div class="bold small">{{ s.name }}</div><div class="xs subtle mono">{{ s.code }}{% if s.source %} · {% translate "source language" %}{% endif %}</div></div>
+      <div class="progress"><span style="width:{{ s.percent }}%"></span></div>
+      <strong class="small"><span data-count="{{ s.percent }}">0</span>%</strong>
+      <div>
+        {% if s.source %}<span class="badge badge-success">{% translate "Complete" %}</span>
+        {% elif s.percent >= 100 %}<span class="badge badge-success">{% translate "Complete" %}</span>
+        {% else %}
+        <form method="post" action="{% url 'org:translate_language' %}" data-confirm="{% translate 'Generate the missing translations with AI? This updates the interface text for every organisation on this installation.' %}">{% csrf_token %}
+          <input type="hidden" name="language" value="{{ s.code }}">
+          <button class="btn btn-soft btn-sm" type="submit"><span class="spinner"></span>{% icon 'sparkles' 14 %} {% translate "Generate missing translations with AI" %}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% if s.fuzzy %}<div class="xs subtle" style="margin:-4px 0 8px">{% blocktranslate count n=s.fuzzy %}{{ n }} string needs review.{% plural %}{{ n }} strings need review.{% endblocktranslate %}</div>{% endif %}
+    {% endfor %}
+  </div>
+  <p class="xs subtle" style="margin:14px 0 0">{% translate "Translation files are shared by every organisation on this installation. AI translations keep placeholders unchanged; uncertain ones are marked for review and are not shown until reviewed." %}</p>
+</div>
+{% endblock %}

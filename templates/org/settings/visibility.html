@@ -1,0 +1,34 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Candidate visibility" %}</h3>{% icon 'users' 18 %}</div>
+    {% include "components/field.html" with field=form.hr_sees_all_candidates %}
+  </div>
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Candidate report" %}</h3>{% icon 'share' 18 %}</div>
+    <p class="section-intro">{% translate "What candidates see of their own result, and whether they can share it." %}</p>
+    <div class="mode-options">
+      {% for radio in form.report_mode %}
+      <label class="mode-option">{{ radio.tag }}
+        <span class="mo-card">
+          <span class="mo-title">{% if radio.data.value == 'off' %}{% icon 'eye-off' 16 %}{% elif radio.data.value == 'band' %}{% icon 'award' 16 %}{% else %}{% icon 'bar-chart' 16 %}{% endif %} {{ radio.choice_label }}</span>
+          <span class="xs subtle">
+            {% if radio.data.value == 'off' %}{% translate "Candidates see no report. All existing share links stop working." %}
+            {% elif radio.data.value == 'band' %}{% translate "Strong, Good, Average or Weak, with skills and verification ID." %}
+            {% else %}{% translate "The percentage score as well as the band." %}{% endif %}
+          </span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    {{ form.report_mode.errors }}
+    {% if org.report_mode != 'off' and share_count %}
+    <div class="alert alert-warning">{% icon 'alert-triangle' %}
+      <div>{% blocktranslate count n=share_count %}{{ n }} share link is active. Turning reports off disables it and emails the candidate.{% plural %}{{ n }} share links are active. Turning reports off disables them and emails the candidates.{% endblocktranslate %}</div></div>
+    {% endif %}
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit"
+    {% if org.report_mode != 'off' and share_count %}data-confirm="{% translate 'If you turned reports off, every share link is disabled now. Continue?' %}"{% endif %}>{% icon 'check' 16 %} {% translate "Save" %}</button></div>
+</form>
+{% endblock %}

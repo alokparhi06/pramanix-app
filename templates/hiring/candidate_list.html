@@ -1,0 +1,19 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Candidates" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Candidates" %}</h1><p>{% translate "Everyone your organisation has screened, with or without a JD. One record per person." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'hiring:candidate_add' %}">{% icon 'plus' 16 %} {% translate "Add candidate" %}</a>
+</div>
+<form class="row hr-toolbar" method="get" hx-get="{% url 'hiring:candidate_list' %}" hx-target="#cand-results" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:input[name=q], search from:input[name=q]" hx-indicator="#cand-spin">
+  <div class="hr-search grow">
+    <span class="hr-search-icon">{% icon 'search' 16 %}</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search by name, email, title or skill…' %}" aria-label="{% translate 'Search candidates' %}">
+    <span class="spinner htmx-indicator" id="cand-spin"></span>
+  </div>
+</form>
+<div id="cand-results">{% include "hiring/_candidate_results.html" %}</div>
+{% endblock %}

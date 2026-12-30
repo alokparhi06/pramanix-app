@@ -1,0 +1,31 @@
+<div class="card" id="cand-skills">
+  <div class="card-head">
+    <h3>{% icon 'target' 18 %} {% translate "Skills" %}</h3>
+    <span class="xs subtle">{% translate "Edits recompute match scores instantly" %}</span>
+  </div>
+  {% if skill_error %}<div class="alert alert-danger small animate-in" style="margin-bottom:12px">{% icon 'alert-triangle' 16 %}<div>{{ skill_error }}</div></div>{% endif %}
+  {% if skills %}
+  <div class="hr-cskills stagger">
+    {% for s in skills %}
+    <div class="hr-cskill">
+      <span class="chip {% if s.source == 'hr' %}chip-core{% endif %}" title="{% if s.source == 'hr' %}{% translate 'Edited by HR' %}{% else %}{% translate 'Extracted by AI' %}{% endif %}">{{ s.skill_name }}</span>
+      <form hx-post="{% url 'hiring:cand_skill_update' s.pk %}" hx-trigger="change" hx-target="#cand-skills" hx-swap="outerHTML" class="hr-years">
+        <input type="number" name="years" value="{% if s.years is not None %}{{ s.years|floatformat:'-1' }}{% endif %}" step="0.5" min="0" max="60" placeholder="–" aria-label="{% blocktranslate with skill=s.skill_name %}Years of {{ skill }}{% endblocktranslate %}">
+        <span class="xs subtle">{% translate "yrs" %}</span>
+      </form>
+      <button type="button" class="btn btn-ghost btn-sm btn-icon" hx-post="{% url 'hiring:cand_skill_delete' s.pk %}" hx-target="#cand-skills" hx-swap="outerHTML"
+              aria-label="{% blocktranslate with skill=s.skill_name %}Remove {{ skill }}{% endblocktranslate %}">{% icon 'x' 14 %}</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small subtle">{% translate "No skills yet. Upload a resume or add skills by hand." %}</p>
+  {% endif %}
+  <form class="hr-skill-add" hx-post="{% url 'hiring:cand_skill_add' oc.pk %}" hx-target="#cand-skills" hx-swap="outerHTML">
+    <input type="text" name="name" list="skill-suggest-list" autocomplete="off" required maxlength="100" placeholder="{% translate 'Add a skill…' %}" aria-label="{% translate 'Skill name' %}"
+           hx-get="{% url 'hiring:skill_suggest' %}" hx-trigger="input changed delay:200ms" hx-target="#skill-suggest-list" hx-swap="innerHTML">
+    <input type="number" name="years" step="0.5" min="0" max="60" placeholder="{% translate 'yrs' %}" aria-label="{% translate 'Years' %}" style="width:84px">
+    <button class="btn btn-soft" type="submit">{% icon 'plus' 14 %} {% translate "Add" %}</button>
+  </form>
+</div>
+{% if oob_scores %}{% for a in apps %}{% include "hiring/_app_card.html" with oob=True %}{% endfor %}{% endif %}

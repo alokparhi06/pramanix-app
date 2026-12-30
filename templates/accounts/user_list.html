@@ -1,0 +1,75 @@
+{% extends "layouts/staff.html" %}
+{% block title %}{% translate "Team" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Team" %}</h1><p>{% translate "Org Admins and HR users of your organisation." %}</p></div>
+  <button class="btn btn-primary" data-open-modal="invite-modal">{% icon 'plus' 16 %} {% translate "Invite user" %}</button>
+</div>
+
+{% with tp=temp_pw %}{% if tp %}
+<div class="alert alert-warning animate-in" style="margin-bottom:16px">{% icon 'key' %}
+  <div class="grow"><strong>{% blocktranslate with name=tp.name %}Temporary password for {{ name }}{% endblocktranslate %}</strong>
+    <div class="row" style="margin-top:6px"><code class="mono" style="font-size:1rem">{{ tp.password }}</code>
+      <button class="btn btn-sm" data-copy="{{ tp.password }}">{% icon 'copy' 14 %} {% translate "Copy" %}</button></div>
+    <div class="xs subtle">{% translate "Shown once. Valid for 24 hours; they must change it at first sign-in." %}</div></div>
+</div>
+{% endif %}{% endwith %}
+
+<div class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Role" %}</th><th>{% translate "Status" %}</th><th>{% translate "Last sign-in" %}</th><th></th></tr></thead>
+    <tbody class="stagger">
+    {% for u in users %}
+      <tr>
+        <td><div class="row" style="gap:10px"><span class="avatar">{{ u.name|initials }}</span><div><div class="bold">{{ u.name }}{% if u == request.user %} <span class="subtle xs">({% translate "you" %})</span>{% endif %}</div><div class="xs subtle">{{ u.email }}</div></div></div></td>
+        <td>{% badge u.role u.get_role_display %}</td>
+        <td>{% badge u.status %}{% if u.is_locked %} {% badge 'locked' tone='danger' %}{% endif %}{% if u.must_change_password %} <span class="xs subtle">{% translate "temp password" %}</span>{% endif %}</td>
+        <td class="small muted">{{ u.last_login|default_if_none:"—" }}</td>
+        <td class="right">
+          {% if u != request.user %}
+          <div class="dropdown" style="display:inline-block">
+            <button class="btn btn-ghost btn-sm btn-icon" data-dropdown aria-label="{% translate 'Actions' %}">{% icon 'more' 16 %}</button>
+            <div class="dropdown-menu">
+              <form method="post" action="{% url 'accounts:user_action' u.pk %}">{% csrf_token %}
+                {% if u.status == 'active' %}
+                  <input type="hidden" name="role" value="{% if u.role == 'hr' %}org_admin{% else %}hr{% endif %}">
+                  <button class="dropdown-item" name="action" value="role">{% icon 'shield' 16 %} {% if u.role == 'hr' %}{% translate "Make Org Admin" %}{% else %}{% translate "Make HR" %}{% endif %}</button>
+                  <button class="dropdown-item" name="action" value="reset_password" data-confirm="{% translate 'Generate a new temporary password?' %}">{% icon 'key' 16 %} {% translate "Reset password" %}</button>
+                  <button class="dropdown-item" name="action" value="deactivate" data-confirm="{% translate 'Deactivate this user? They are signed out immediately.' %}">{% icon 'x-circle' 16 %} {% translate "Deactivate" %}</button>
+                {% else %}
+                  <button class="dropdown-item" name="action" value="reactivate">{% icon 'check-circle' 16 %} {% translate "Reactivate" %}</button>
+                {% endif %}
+              </form>
+            </div>
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+{% if invites %}
+<h3 style="margin-top:28px">{% translate "Pending invitations" %}</h3>
+<div class="card card-flush"><table class="table"><tbody>
+  {% for i in invites %}<tr><td><strong>{{ i.name }}</strong> <span class="subtle">{{ i.email }}</span></td><td>{% badge i.role %}</td>
+  <td class="small muted">{% translate "expires" %} {{ i.expires_at|timeuntil }}</td>
+  <td class="right"><form method="post" action="{% url 'accounts:invite_revoke' i.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">{% translate "Revoke" %}</button></form></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+<dialog class="modal" id="invite-modal" {% if show_invite %}open{% endif %}>
+  <form method="post" action="{% url 'accounts:user_invite' %}" novalidate>{% csrf_token %}
+    <div class="modal-body stack">
+      <h3>{% translate "Invite a team member" %}</h3>
+      <p class="muted small">{% translate "They get an email link to set their own password." %}</p>
+      {% include "components/field.html" with field=form.name %}
+      {% include "components/field.html" with field=form.email %}
+      {% include "components/field.html" with field=form.role %}
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary" type="submit">{% icon 'send' 16 %} {% translate "Send invitation" %}</button></div>
+  </form>
+</dialog>
+{% endblock %}

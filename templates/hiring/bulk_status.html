@@ -1,0 +1,13 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Bulk upload progress" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'hiring:jd_list' %}">{% translate "Job descriptions" %}</a> {% icon 'chevron-right' 12 %}
+  <a href="{% url 'hiring:jd_detail' jd.pk %}">{{ jd.title }}</a> {% icon 'chevron-right' 12 %} {% translate "Bulk upload" %}</div>
+<div class="page-head">
+  <div><h1>{% translate "Bulk upload" %}</h1><p>{% blocktranslate count n=total %}{{ n }} file{% plural %}{{ n }} files{% endblocktranslate %} · {{ job.created_at|date:"d M Y H:i" }}</p></div>
+  <a class="btn" href="{% url 'hiring:jd_detail' jd.pk %}">{% icon 'arrow-left' 16 %} {% translate "Back to pipeline" %}</a>
+</div>
+{% include "hiring/_bulk_progress.html" %}
+{% endblock %}

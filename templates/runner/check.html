@@ -1,0 +1,91 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{% translate "System check" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}"><link rel="stylesheet" href="{% static 'css/runner.css' %}"><style>:root{--brand: {{ org.brand_color }};}</style>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="small" href="../">{% icon 'arrow-left' 14 %} {{ assessment.title }}</a>
+  <h1>{% translate "Monitoring consent and system check" %}</h1>
+  <p class="muted">{% translate "Nothing is captured until you agree and start the test." %}</p>
+</div>
+
+<section class="card stack" aria-labelledby="cap-h">
+  <h2 id="cap-h">{% translate "What will be captured" %}</h2>
+  <div class="grid grid-2 stagger">
+    {% for c in captures %}
+    <div class="chk-capture">
+      <span class="chk-ico" aria-hidden="true">{% icon c.icon 20 %}</span>
+      <div><h3>{{ c.title }}</h3><p class="small">{{ c.what }}</p>
+        <dl class="kv xs"><dt>{% translate "Why" %}</dt><dd>{{ c.why }}</dd><dt>{% translate "Who sees it" %}</dt><dd>{{ c.who }}</dd><dt>{% translate "How long" %}</dt><dd>{{ c.retention }}</dd></dl></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<form method="post" action="../start/" enctype="multipart/form-data" class="stack" id="check-form" data-check
+      data-camera="{{ scopes.camera|yesno:'1,0' }}" data-mic="{{ scopes.microphone|yesno:'1,0' }}" data-screen="{{ scopes.screen|yesno:'1,0' }}"
+      data-monitor="{{ profile.detect_second_monitor|yesno:'1,0' }}">
+  {% csrf_token %}
+  <input type="hidden" name="consent" value="1"><input type="hidden" name="system_check" value="1">
+  <input type="hidden" name="screen_ok" value="0" data-screen-ok>
+  <input type="hidden" name="screen_count" value="" data-screen-count>
+  <input type="hidden" name="screens_detectable" value="" data-screens-detectable>
+  <input type="file" name="photo" accept="image/jpeg" hidden data-photo-input>
+
+  <ol class="chk-steps" role="list">
+    {% if scopes.camera %}
+    <li class="card chk-step" data-step="camera">
+      <div class="chk-step-head"><span class="chk-state" data-state aria-hidden="true"></span><h3>{% icon 'camera' 18 %} {% translate "Camera and reference photo" %}</h3></div>
+      <div class="chk-cam">
+        <div class="chk-video"><video playsinline muted autoplay data-video aria-label="{% translate 'Camera preview' %}"></video><img alt="{% translate 'Your reference photo' %}" data-photo-preview hidden></div>
+        <div class="stack-sm">
+          <p class="small muted">{% translate "Sit in good light with your face clearly visible, then take a photo." %}</p>
+          <button class="btn btn-soft" type="button" data-cam-start>{% icon 'camera' 16 %} {% translate "Allow camera" %}</button>
+          <button class="btn btn-primary" type="button" data-photo-take disabled>{% translate "Take photo" %}</button>
+          <p class="small" data-msg role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </li>
+    {% endif %}
+    {% if scopes.microphone %}
+    <li class="card chk-step" data-step="mic">
+      <div class="chk-step-head"><span class="chk-state" data-state aria-hidden="true"></span><h3>{% icon 'mic' 18 %} {% translate "Microphone level" %}</h3></div>
+      <p class="small muted">{% translate "Say a few words. Only the level is measured; nothing is recorded." %}</p>
+      <div class="row"><button class="btn btn-soft" type="button" data-mic-start>{% icon 'mic' 16 %} {% translate "Test microphone" %}</button>
+        <div class="chk-level" role="meter" aria-label="{% translate 'Microphone level' %}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-level><span></span></div></div>
+      <p class="small" data-msg role="status" aria-live="polite"></p>
+    </li>
+    {% endif %}
+    {% if scopes.screen %}
+    <li class="card chk-step" data-step="screen">
+      <div class="chk-step-head"><span class="chk-state" data-state aria-hidden="true"></span><h3>{% icon 'monitor' 18 %} {% translate "Entire screen sharing" %}</h3></div>
+      <p class="small muted">{% translate "Choose “Entire screen” in the browser dialog. A window or tab is not accepted." %}</p>
+      <button class="btn btn-soft" type="button" data-screen-start>{% icon 'monitor' 16 %} {% translate "Check screen sharing" %}</button>
+      <p class="small" data-msg role="status" aria-live="polite"></p>
+    </li>
+    {% endif %}
+    {% if profile.detect_second_monitor %}
+    <li class="card chk-step" data-step="monitor">
+      <div class="chk-step-head"><span class="chk-state" data-state aria-hidden="true"></span><h3>{% icon 'monitor' 18 %} {% translate "Single display" %}</h3></div>
+      <p class="small muted">{% translate "Disconnect any extra monitor before you start." %}</p>
+      <button class="btn btn-soft" type="button" data-monitor-start>{% translate "Check displays" %}</button>
+      <p class="small" data-msg role="status" aria-live="polite"></p>
+    </li>
+    {% endif %}
+  </ol>
+
+  <div class="card row-between chk-final">
+    <p class="small muted grow">{% blocktranslate with d=retention_days %}By starting you agree to the capture described above. Photos are deleted after {{ d }} days.{% endblocktranslate %}</p>
+    <div class="row">
+      <button class="btn btn-ghost" type="submit" form="decline-form">{% translate "I do not agree" %}</button>
+      <button class="btn btn-primary btn-lg" type="submit" data-check-start disabled><span class="spinner"></span> {% translate "Start test" %} {% icon 'arrow-right' 18 %}</button>
+    </div>
+  </div>
+</form>
+<form method="post" action="../decline/" id="decline-form" data-confirm="{% translate 'If you decline, the proctored test cannot start and the organisation will be told. Continue?' %}">{% csrf_token %}</form>
+<div hidden id="chk-i18n" data-ok="{% translate 'Looks good' %}" data-denied="{% translate 'Permission was blocked. Allow it in the browser address bar and try again.' %}"
+  data-wrong-surface="{% translate 'Please choose Entire screen, not a window or tab.' %}" data-multi="{% translate 'More than one display is connected. Please disconnect the extra monitor.' %}"
+  data-undetectable="{% translate 'Not detectable on this browser — please make sure only one display is connected.' %}" data-single="{% translate 'One display detected.' %}"
+  data-speak="{% translate 'We heard you.' %}" data-retake="{% translate 'Retake photo' %}" data-unsupported="{% translate 'This browser does not support this check. Please use the latest Chrome, Edge or Firefox.' %}"></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/runner-check.js' %}" defer></script>{% endblock %}

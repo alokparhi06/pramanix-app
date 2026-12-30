@@ -1,0 +1,30 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Anti-cheating" %}</h3>{% icon 'shield' 18 %}</div>
+    <p class="section-intro">{% translate "Changes apply to assessments sent after you save. Tests already sent keep their settings." %}</p>
+    <div style="max-width:360px">{% include "components/field.html" with field=form.max_focus_events %}</div>
+  </div>
+  <div class="card settings-card card-flush">
+    <div class="card-head" style="padding:18px 20px 0"><h3>{% translate "Integrity weights" %}</h3>
+      <button class="btn btn-ghost btn-sm" name="action" value="reset_weights" formnovalidate data-confirm="{% translate 'Reset all weights to the defaults?' %}">{% icon 'refresh' 14 %} {% translate "Reset to defaults" %}</button></div>
+    <p class="section-intro" style="padding:0 20px">{% translate "The integrity score starts at 100 and drops by the weight of each event. It informs HR and never rejects a candidate automatically." %}</p>
+    {% if form.errors %}<div class="alert alert-danger" style="margin:0 20px 12px">{% icon 'alert-triangle' %}<div>{% translate "Weights must be whole numbers from 0 to 50." %}</div></div>{% endif %}
+    <div class="table-wrap"><table class="table weights-table">
+      <thead><tr><th>{% translate "Event" %}</th><th>{% translate "Layer" %}</th><th>{% translate "Default" %}</th><th>{% translate "Weight" %}</th></tr></thead>
+      <tbody class="stagger">
+        {% for r in form.weight_rows %}
+        <tr data-weight-row data-default="{{ r.default }}">
+          <td><div class="bold small">{{ r.field.label }}</div><div class="xs subtle mono">{{ r.key }}</div></td>
+          <td><span class="badge badge-neutral">L{{ r.layer }}</span></td>
+          <td class="muted small">{{ r.default }}</td>
+          <td>{{ r.field }}{{ r.field.errors }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Save anti-cheating settings" %}</button></div>
+</form>
+{% endblock %}

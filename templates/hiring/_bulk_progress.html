@@ -1,0 +1,35 @@
+<div id="bulk-progress" {% if running %}hx-get="{% url 'hiring:bulk_status' jd.pk job.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <div class="card {% if running %}ai-glow{% endif %}" style="margin-bottom:16px">
+    <div class="row-between" style="margin-bottom:10px">
+      <div class="row" style="gap:10px">
+        <span class="kpi-icon">{% if running %}<span class="spinner"></span>{% elif job.status == "failed" %}{% icon 'alert-triangle' 18 %}{% else %}{% icon 'check-circle' 18 %}{% endif %}</span>
+        <div><div class="bold">{% if running %}{% translate "Scanning resumes…" %}{% elif job.status == "failed" %}{% translate "Upload stopped" %}{% else %}{% translate "Upload complete" %}{% endif %}</div>
+          <div class="xs subtle">{% blocktranslate with done=files|length total=total %}{{ done }} of {{ total }} processed{% endblocktranslate %}</div></div>
+      </div>
+      <span class="kpi-value" style="font-size:1.4rem">{{ job.progress }}%</span>
+    </div>
+    <div class="progress"><span style="width:{{ job.progress }}%"></span></div>
+    {% if job.status == "failed" and job.error %}<div class="alert alert-danger small" style="margin-top:12px">{% icon 'alert-triangle' 16 %}<div>{{ job.error }}</div></div>{% endif %}
+  </div>
+  <div class="card card-flush">
+    <table class="table">
+      <thead><tr><th>{% translate "File" %}</th><th>{% translate "Result" %}</th><th>{% translate "Details" %}</th></tr></thead>
+      <tbody>
+      {% for f in files %}
+        <tr>
+          <td class="small"><span class="row" style="gap:8px">{% icon 'file-text' 14 %} {{ f.name }}</span></td>
+          <td>{% if f.status == "added" %}<span class="badge badge-success">{% translate "Added" %}</span>
+              {% elif f.status == "reused" %}<span class="badge badge-info">{% translate "Existing candidate" %}</span>
+              {% elif f.status == "skipped" %}<span class="badge badge-neutral">{% translate "Skipped" %}</span>
+              {% else %}<span class="badge badge-danger">{% translate "Error" %}</span>{% endif %}</td>
+          <td class="small">{% if f.candidate_id %}<a href="{% url 'hiring:candidate_detail' f.candidate_id %}">{{ f.candidate|default:_("View candidate") }}</a> {% endif %}<span class="{% if f.status == 'error' %}hr-err{% else %}muted{% endif %}">{{ f.message }}</span></td>
+        </tr>
+      {% endfor %}
+      {% for f in pending %}
+        <tr class="hr-pending"><td class="small subtle"><span class="row" style="gap:8px">{% icon 'file-text' 14 %} {{ f.name }}</span></td>
+          <td><span class="badge badge-neutral">{% if forloop.first and running %}{% translate "Processing" %}{% else %}{% translate "Queued" %}{% endif %}</span></td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

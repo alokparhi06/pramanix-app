@@ -1,0 +1,131 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Dashboard" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/org.css' %}">{% endblock %}
+{% block content %}
+<section class="hero dash-hero animate-in">
+  <span class="orb o1" aria-hidden="true"></span><span class="orb o2" aria-hidden="true"></span>
+  <div class="row" style="gap:18px;align-items:center">
+    <span class="hero-logo">{% if org.logo_path %}<img src="{% url 'org:logo' %}" alt="{{ org.org_name }}">{% else %}{% icon 'shield-check' 30 %}{% endif %}</span>
+    <div>
+      <div class="eyebrow">{{ org.org_name }} · {{ today|date:"l, j F" }}</div>
+      <h1>{% blocktranslate with name=first_name %}{{ greeting }}, {{ name }}{% endblocktranslate %}</h1>
+      <p class="muted" style="margin:0">
+        {% if stats.in_progress %}{% blocktranslate count n=stats.in_progress %}{{ n }} candidate is taking a test right now.{% plural %}{{ n }} candidates are taking a test right now.{% endblocktranslate %}
+        {% else %}{% translate "Here is what is happening in your hiring pipeline." %}{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="quick-actions">
+    <a class="btn btn-white" href="/jds/new/">{% icon 'briefcase' 16 %} {% translate "New JD" %}</a>
+    <a class="btn" href="/candidates/new/">{% icon 'users' 16 %} {% translate "Add candidate" %}</a>
+    <a class="btn" href="/assessments/new/">{% icon 'sparkles' 16 %} {% translate "New assessment" %}</a>
+  </div>
+</section>
+
+<div class="grid grid-4 stagger" style="margin-bottom:20px">
+  <div class="card kpi kpi-card card-hover">
+    <div class="kpi-top"><span class="kpi-label">{% translate "Open JDs" %}</span><span class="kpi-icon">{% icon 'briefcase' %}</span></div>
+    <span class="kpi-value" data-count="{{ stats.open_jds }}">0</span>
+    <span class="kpi-sub">{% blocktranslate count n=stats.to_review %}{{ n }} paper waiting for review{% plural %}{{ n }} papers waiting for review{% endblocktranslate %}</span>
+  </div>
+  <div class="card kpi kpi-card card-hover">
+    <div class="kpi-top"><span class="kpi-label">{% translate "Candidates" %}</span><span class="kpi-icon">{% icon 'users' %}</span></div>
+    <span class="kpi-value" data-count="{{ stats.candidates }}">0</span>
+    <span class="kpi-sub">{% blocktranslate with n=stats.candidates_30d %}+{{ n }} in the last 30 days{% endblocktranslate %}</span>
+  </div>
+  <div class="card kpi kpi-card card-hover">
+    <div class="kpi-top"><span class="kpi-label">{% translate "Assessments sent" %}</span><span class="kpi-icon">{% icon 'send' %}</span></div>
+    <span class="kpi-value" data-count="{{ stats.sent_30d }}">0</span>
+    <span class="kpi-sub">{% blocktranslate with n=stats.completed_30d %}{{ n }} completed · last 30 days{% endblocktranslate %}</span>
+  </div>
+  <div class="card kpi kpi-card card-hover">
+    <div class="kpi-top"><span class="kpi-label">{% translate "Average score" %}</span><span class="kpi-icon">{% icon 'target' %}</span></div>
+    {% if stats.avg_score is not None %}<span class="kpi-value"><span data-count="{{ stats.avg_score|stringformat:'.1f' }}">0</span>%</span>
+    {% else %}<span class="kpi-value subtle">—</span>{% endif %}
+    <span class="kpi-sub">{% translate "Across results in the last 30 days" %}</span>
+  </div>
+</div>
+
+<div class="grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);margin-bottom:20px" data-dash-split>
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Pipeline" %}</h3><span class="xs subtle">{% blocktranslate count n=stats.funnel_total %}{{ n }} application{% plural %}{{ n }} applications{% endblocktranslate %}</span></div>
+    {% if stats.funnel_total %}
+    <div class="funnel">
+      {% for f in stats.funnel %}
+      <div class="funnel-row{% if f.key == 'rejected' %} is-rejected{% endif %}">
+        <span class="muted">{{ f.label }}</span>
+        <div class="funnel-bar"><span style="--w:{{ f.pct }}%;--i:{{ forloop.counter0 }}"></span></div>
+        <span class="num" data-count="{{ f.count }}">0</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><span class="empty-icon">{% icon 'bar-chart' 28 %}</span>
+      <strong>{% translate "No applications yet" %}</strong>
+      <span class="small">{% translate "Add candidates to a job description to see your pipeline here." %}</span>
+      <a class="btn btn-soft btn-sm" href="/candidates/new/">{% icon 'plus' 14 %} {% translate "Add candidate" %}</a></div>
+    {% endif %}
+  </div>
+
+  {% if show_checklist %}
+  <div class="card card-glow">
+    <div class="card-head"><h3>{% translate "Getting started" %}</h3><span class="badge badge-accent">{{ steps_done }}/{{ steps_total }}</span></div>
+    <div class="progress" style="margin-bottom:14px"><span style="width:{{ steps_pct }}%"></span></div>
+    <div class="checklist stagger">
+      {% for s in steps %}
+      <a class="check-item{% if s.done %} is-done{% endif %}" href="{{ s.url }}">
+        <span class="tick">{% if s.done %}{% icon 'check' 14 %}{% else %}{% icon s.icon 14 %}{% endif %}</span>
+        <span class="grow"><span class="label bold small">{{ s.label }}</span><br><span class="xs subtle">{{ s.hint }}</span></span>
+        {% icon 'chevron-right' 16 %}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Integrity" %}</h3><span class="xs subtle">{% translate "Last 90 days" %}</span></div>
+    {% include "org/_integrity.html" %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)" data-dash-split>
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Recent results" %}</h3>
+      {% if stats.recent_results %}<a class="btn btn-ghost btn-sm" href="{% url 'results:list' %}">{% translate "All results" %} {% icon 'arrow-right' 14 %}</a>{% endif %}</div>
+    {% if stats.recent_results %}
+    <div class="stagger">
+      {% for r in stats.recent_results %}
+      <a class="result-row" href="{{ r.url|default:'#' }}">
+        {% score_ring r.score 52 %}
+        <div class="grow"><div class="name">{{ r.name }}</div><div class="xs subtle">{{ r.assessment }} · {{ r.when|timesince }}</div></div>
+        {% badge r.band %}
+        {% if r.integrity != "high" %}<span data-tip="{% translate 'Integrity' %}">{% badge r.integrity %}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><span class="empty-icon">{% icon 'award' 28 %}</span>
+      <strong>{% translate "No results yet" %}</strong>
+      <span class="small">{% translate "Results appear here as soon as candidates submit their tests." %}</span></div>
+    {% endif %}
+  </div>
+  {% if show_checklist %}
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Integrity" %}</h3><span class="xs subtle">{% translate "Last 90 days" %}</span></div>
+    {% include "org/_integrity.html" %}
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Quick actions" %}</h3></div>
+    <div class="stack">
+      <a class="check-item" href="/jds/new/"><span class="kpi-icon">{% icon 'briefcase' 16 %}</span><span class="grow bold small">{% translate "Create a job description" %}</span>{% icon 'chevron-right' 16 %}</a>
+      <a class="check-item" href="/candidates/new/"><span class="kpi-icon">{% icon 'upload' 16 %}</span><span class="grow bold small">{% translate "Upload resumes" %}</span>{% icon 'chevron-right' 16 %}</a>
+      <a class="check-item" href="/assessments/new/"><span class="kpi-icon">{% icon 'sparkles' 16 %}</span><span class="grow bold small">{% translate "Generate an assessment" %}</span>{% icon 'chevron-right' 16 %}</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+<style>@media (max-width:1100px){[data-dash-split]{grid-template-columns:1fr !important}}</style>
+{% endblock %}

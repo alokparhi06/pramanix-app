@@ -1,0 +1,214 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{{ oc.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'hiring:candidate_list' %}">{% translate "Candidates" %}</a> {% icon 'chevron-right' 12 %} {{ oc.name }}</div>
+
+<section class="card hr-profile-head animate-in">
+  <div class="row" style="gap:18px;align-items:flex-start">
+    <span class="avatar avatar-lg hr-avatar-xl">{{ oc.name|initials }}</span>
+    <div class="grow stack-sm">
+      <div class="row" style="gap:10px"><h1 style="margin:0">{{ oc.name }}</h1>
+        {% if latest_inv %}
+          {% if latest_inv.result_obj %}
+          <a class="hr-latest" href="{{ latest_inv.result_url }}" title="{% translate 'Open result' %}">
+            {% badge "submitted" _("Assessment submitted") %}
+            <span class="bold">{{ latest_inv.result_obj.percentage|floatformat:0 }}%</span>
+            {% badge latest_inv.result_obj.band latest_inv.result_obj.get_band_display %}
+            {% if latest_inv.result_obj.passed %}{% badge "passed" _("Pass") %}{% else %}{% badge "failed" _("Fail") %}{% endif %}
+            {% icon 'chevron-right' 14 %}</a>
+          {% else %}
+          {% badge latest_inv.status latest_inv.get_status_display %}
+          {% endif %}
+        {% endif %}</div>
+      <div class="xs subtle">
+        {% if latest_inv %}{% blocktranslate with t=latest_inv.assessment.title when=latest_inv.when|timesince %}Latest: {{ t }} · {{ when }} ago{% endblocktranslate %} · {% endif %}
+        {% if oc.parse_status == "parsed" %}{% translate "Resume parsed" %}{% elif oc.parse_status == "pending" %}{% translate "Resume being parsed" %}{% elif oc.parse_status == "failed" %}{% translate "Resume parsing failed" %}{% else %}{% translate "No resume" %}{% endif %}
+      </div>
+      {% if oc.current_title %}<div class="muted">{{ oc.current_title }}</div>{% endif %}
+      <div class="row small muted" style="gap:16px">
+        <a href="mailto:{{ oc.email }}">{% icon 'mail' 14 %} {{ oc.email }}</a>
+        {% if oc.phone %}<span>{% icon 'activity' 14 %} {{ oc.phone }}</span>{% endif %}
+        {% if oc.location %}<span>{% icon 'globe' 14 %} {{ oc.location }}</span>{% endif %}
+        <span>{% icon 'award' 14 %} {% if oc.total_experience_years is not None %}{% blocktranslate with y=oc.total_experience_years|floatformat:"-1" %}{{ y }} years experience{% endblocktranslate %}{% else %}{% translate "Experience not set" %}{% endif %}</span>
+        <span>{% icon 'user' 14 %} {% blocktranslate with name=oc.owner.name %}Owner: {{ name }}{% endblocktranslate %}</span>
+      </div>
+    </div>
+    <div class="row">
+      {% if oc.resume_path %}<a class="btn" href="{% url 'hiring:resume_download' oc.pk %}">{% icon 'download' 16 %} {% translate "Resume" %}</a>{% endif %}
+      <div class="dropdown">
+        <button class="btn btn-primary" data-dropdown>{% icon 'sparkles' 16 %} {% translate "Create assessment" %} {% icon 'chevron-down' 14 %}</button>
+        <div class="dropdown-menu">
+          <a class="dropdown-item" href="{{ create_url }}&type=mcq">{% icon 'clipboard-check' 16 %} <div><div class="bold">{% translate "MCQ test" %}</div><div class="xs subtle">{% translate "Choice questions only" %}</div></div></a>
+          <a class="dropdown-item" href="{{ create_url }}&type=mixed">{% icon 'layers' 16 %} <div><div class="bold">{% translate "MCQ + Coding" %}</div><div class="xs subtle">{% translate "Concepts plus hands-on problems" %}</div></div></a>
+          <a class="dropdown-item" href="{{ create_url }}&type=coding">{% icon 'code' 16 %} <div><div class="bold">{% translate "Coding test" %}</div><div class="xs subtle">{% translate "Programming problems only" %}</div></div></a>
+        </div>
+      </div>
+      <div class="dropdown">
+        <button class="btn btn-icon" data-dropdown aria-label="{% translate 'More actions' %}">{% icon 'more' 16 %}</button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item" data-open-modal="edit-modal">{% icon 'edit' 16 %} {% translate "Edit details" %}</button>
+          <button class="dropdown-item" data-open-modal="resume-modal">{% icon 'upload' 16 %} {% if oc.resume_path %}{% translate "Replace resume" %}{% else %}{% translate "Upload resume" %}{% endif %}</button>
+          {% if open_jds %}<button class="dropdown-item" data-open-modal="apply-modal">{% icon 'briefcase' 16 %} {% translate "Add to a JD" %}</button>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% if job %}
+  <div class="card card-tight ai-glow" style="margin-top:16px;background:var(--surface-2)">
+    <div class="row"><span class="kpi-icon">{% icon 'sparkles' 18 %}</span>
+      <div class="grow"><div class="bold">{% translate "Parsing resume with AI…" %}</div>
+        <div {% if job_url %}hx-get="{{ job_url }}" hx-trigger="load" {% endif %}hx-swap="innerHTML"><div class="progress is-indeterminate"><span></span></div></div></div></div>
+  </div>
+  {% elif oc.parse_status == "failed" %}
+  <div class="alert alert-danger small" style="margin-top:16px">{% icon 'alert-triangle' 16 %}<div>{% translate "Resume parsing failed." %} {{ oc.parse_error }}</div></div>
+  {% endif %}
+</section>
+
+<div class="split" style="margin-top:20px">
+  <div class="stack-lg">
+    <section>
+      <div class="row-between" style="margin-bottom:12px"><h3 style="margin:0">{% icon 'clipboard-check' 18 %} {% translate "Assessments and results" %}</h3>
+        <a class="btn btn-sm btn-ghost" href="{{ create_url }}">{% icon 'plus' 14 %} {% translate "New assessment" %}</a></div>
+      {% if invitations or assessments %}
+      <div class="card card-flush"><div class="table-wrap"><table class="table">
+        <thead><tr><th>{% translate "Assessment" %}</th><th>{% translate "Status" %}</th><th>{% translate "Score" %}</th>
+          <th>{% translate "Integrity" %}</th><th>{% translate "When" %}</th><th></th></tr></thead>
+        <tbody class="stagger">
+        {% for inv in invitations %}
+          <tr{% if inv.result_url %} data-href="{{ inv.result_url }}"{% endif %}>
+            <td><div class="bold">{{ inv.assessment.title }}</div>
+              <div class="xs subtle">{{ inv.assessment.get_purpose_display }} · {{ inv.assessment.question_count }} {% translate "questions" %}{% if inv.attempt_obj.submit_reason and inv.attempt_obj.submit_reason != "manual" %} · {{ inv.attempt_obj.get_submit_reason_display }}{% endif %}</div></td>
+            <td>{% badge inv.status inv.get_status_display %}</td>
+            <td>{% if inv.result_obj %}<span class="bold">{{ inv.result_obj.percentage|floatformat:0 }}%</span>
+                {% badge inv.result_obj.band inv.result_obj.get_band_display %}
+                {% if inv.result_obj.passed %}<span class="xs" style="color:var(--success)">{% translate "Pass" %}</span>{% else %}<span class="xs" style="color:var(--danger)">{% translate "Fail" %}</span>{% endif %}
+              {% elif inv.status == "in_progress" %}<span class="small muted">{% translate "Taking the test…" %}</span>
+              {% else %}<span class="subtle">—</span>{% endif %}</td>
+            <td>{% if inv.result_obj %}{% badge inv.result_obj.integrity_label inv.result_obj.get_integrity_label_display %} <span class="xs subtle">{{ inv.result_obj.integrity_score }}</span>{% else %}<span class="subtle">—</span>{% endif %}</td>
+            <td class="small muted nowrap">{% if inv.status == "pending" %}{% blocktranslate with d=inv.expires_at|timeuntil %}expires in {{ d }}{% endblocktranslate %}{% else %}{{ inv.when|date:"d M Y H:i" }}{% endif %}</td>
+            <td class="right">{% if inv.result_url %}<a class="btn btn-soft btn-sm" href="{{ inv.result_url }}">{% icon 'bar-chart' 14 %} {% translate "View result" %}</a>
+              {% else %}<a class="btn btn-ghost btn-sm" href="{{ inv.assessment_url }}">{% translate "Open" %}</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        {% for asm in assessments %}
+          <tr data-href="/assessments/{{ asm.pk }}/"><td><div class="bold">{{ asm.title }}</div><div class="xs subtle">{{ asm.get_purpose_display }} · {{ asm.question_count }} {% translate "questions" %} · {% translate "not sent yet" %}</div></td>
+            <td>{% badge asm.status asm.get_status_display %}</td><td><span class="subtle">—</span></td><td><span class="subtle">—</span></td>
+            <td class="small muted nowrap">{{ asm.created_at|date:"d M Y" }}</td>
+            <td class="right"><a class="btn btn-ghost btn-sm" href="/assessments/{{ asm.pk }}/">{% translate "Open" %}</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div></div>
+      {% else %}
+      <div class="card"><div class="empty" style="padding:28px">
+        <div class="empty-icon">{% icon 'clipboard-check' 26 %}</div>
+        <p class="small">{% translate "No assessments yet." %}</p>
+        <a class="btn btn-soft btn-sm" href="{{ create_url }}">{% icon 'sparkles' 14 %} {% translate "Create assessment" %}</a></div></div>
+      {% endif %}
+    </section>
+
+    <section>
+      <div class="row-between" style="margin-bottom:12px"><h3 style="margin:0">{% icon 'briefcase' 18 %} {% translate "Applications" %}</h3>
+        {% if open_jds %}<button class="btn btn-sm btn-ghost" data-open-modal="apply-modal">{% icon 'plus' 14 %} {% translate "Add to a JD" %}</button>{% endif %}</div>
+      {% if apps %}
+      <div class="stack stagger">{% for a in apps %}{% include "hiring/_app_card.html" %}{% endfor %}</div>
+      {% else %}
+      <div class="card"><div class="empty" style="padding:28px">
+        <div class="empty-icon">{% icon 'briefcase' 26 %}</div>
+        <p class="small">{% translate "Not in any JD pipeline. Use a skill-based assessment or add them to a JD." %}</p></div></div>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>{% icon 'file-text' 18 %} {% translate "Resume summary" %}</h3>
+      {% if parsed.summary or parsed.roles or parsed.education or parsed.certifications %}
+      <div class="card stack">
+        {% if parsed.summary %}<p class="muted" style="margin:0">{{ parsed.summary }}</p>{% endif %}
+        {% if parsed.roles %}<div><div class="label" style="margin-bottom:8px">{% translate "Roles" %}</div>
+          <div class="timeline">{% for r in parsed.roles %}<div class="tl-item"><div class="bold small">{{ r.main }}</div>{% if r.span %}<div class="xs subtle">{{ r.span }}</div>{% endif %}</div>{% endfor %}</div></div>{% endif %}
+        <div class="grid grid-2">
+          {% if parsed.education %}<div><div class="label" style="margin-bottom:8px">{% translate "Education" %}</div>
+            <ul class="hr-plain">{% for e in parsed.education %}<li class="small">{% icon 'book' 14 %} {{ e.main }}{% if e.span %} <span class="xs subtle">{{ e.span }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+          {% if parsed.certifications %}<div><div class="label" style="margin-bottom:8px">{% translate "Certifications" %}</div>
+            <ul class="hr-plain">{% for c in parsed.certifications %}<li class="small">{% icon 'award' 14 %} {{ c.main }}{% if c.span %} <span class="xs subtle">{{ c.span }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="card"><p class="small subtle" style="margin:0">{% if oc.resume_path %}{% translate "The parsed summary appears here once the resume is processed." %}{% else %}{% translate "No resume on file." %}{% endif %}</p></div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="stack">
+    {% include "hiring/_cand_skills.html" %}
+    <div class="card">
+      <div class="card-head"><h3>{% icon 'edit' 18 %} {% translate "Notes" %}</h3><span id="notes-state"></span></div>
+      <form method="post" action="{% url 'hiring:candidate_notes' oc.pk %}" hx-post="{% url 'hiring:candidate_notes' oc.pk %}" hx-trigger="change delay:400ms" hx-target="#notes-state">{% csrf_token %}
+        <textarea name="notes" rows="5" maxlength="5000" placeholder="{% translate 'Private notes for your team…' %}">{{ oc.notes }}</textarea>
+        <noscript><button class="btn btn-sm" style="margin-top:8px">{% translate "Save" %}</button></noscript>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>{% icon 'history' 18 %} {% translate "Activity" %}</h3></div>
+      {% if audit_rows %}
+      <div class="timeline">{% for r in audit_rows %}<div class="tl-item"><div class="small bold">{{ r.action }}</div>
+        <div class="xs subtle">{{ r.actor_email|default:_("System") }} · {{ r.created_at|timesince }} {% translate "ago" %}</div>
+        {% if r.detail.to %}<div class="xs muted">{{ r.detail.from }} → {{ r.detail.to }}{% if r.detail.note %} · “{{ r.detail.note }}”{% endif %}</div>{% endif %}</div>{% endfor %}</div>
+      {% else %}<p class="small subtle">{% translate "No activity yet." %}</p>{% endif %}
+    </div>
+  </aside>
+</div>
+
+<dialog class="modal" id="edit-modal">
+  <form method="post" action="{% url 'hiring:candidate_edit' oc.pk %}" novalidate>{% csrf_token %}
+    <div class="modal-body stack"><h3>{% translate "Edit details" %}</h3>
+      <div class="form-grid">
+        {% include "components/field.html" with field=edit_form.name cls="span-2" %}
+        {% include "components/field.html" with field=edit_form.phone %}
+        {% include "components/field.html" with field=edit_form.location %}
+        {% include "components/field.html" with field=edit_form.current_title %}
+        {% include "components/field.html" with field=edit_form.total_experience_years %}
+      </div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary">{% icon 'check' 16 %} {% translate "Save" %}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="resume-modal">
+  <form method="post" action="{% url 'hiring:resume_upload' oc.pk %}" enctype="multipart/form-data">{% csrf_token %}
+    <div class="modal-body stack"><h3>{% if oc.resume_path %}{% translate "Replace resume" %}{% else %}{% translate "Upload resume" %}{% endif %}</h3>
+      <label class="dropzone" for="resume-file"><span class="empty-icon" style="width:48px;height:48px">{% icon 'upload' 22 %}</span>
+        <strong>{% translate "Drop the resume here or click to choose" %}</strong><span class="xs subtle">{% translate "PDF or DOCX up to 5 MB." %}</span>
+        <span class="small bold" data-file-name></span>
+        <input type="file" name="resume" id="resume-file" accept=".pdf,.docx" required></label></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary"><span class="spinner"></span> {% icon 'upload' 16 %} {% translate "Upload and parse" %}</button></div>
+  </form>
+</dialog>
+{% if open_jds %}
+<dialog class="modal" id="apply-modal">
+  <form method="post" action="{% url 'hiring:candidate_apply' oc.pk %}">{% csrf_token %}
+    <div class="modal-body stack"><h3>{% translate "Add to a JD" %}</h3>
+      <p class="small muted">{% translate "The existing resume and skills are reused; a match score is computed for the JD." %}</p>
+      <div class="field"><label for="apply-jd">{% translate "Job description" %}</label>
+        <select name="jd" id="apply-jd" required>{% for j in open_jds %}<option value="{{ j.pk }}">{{ j.title }} ({{ j.get_status_display }})</option>{% endfor %}</select></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary">{% icon 'plus' 16 %} {% translate "Add" %}</button></div>
+  </form>
+</dialog>
+{% endif %}
+<dialog class="modal" id="status-modal">
+  <form method="post" action="" data-status-form>{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="modal-body stack"><h3>{% translate "Change status" %}</h3><p class="muted small" data-status-name></p>
+      <div class="field"><label for="status-select">{% translate "New status" %}</label>
+        <select name="status" id="status-select"><option value="shortlisted">{% translate "Shortlisted" %}</option><option value="rejected">{% translate "Rejected" %}</option></select></div>
+      <div class="field"><label for="status-note">{% translate "Note" %} <span class="subtle xs">({% translate "optional" %})</span></label>
+        <textarea name="note" id="status-note" rows="3" maxlength="500"></textarea></div></div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary">{% icon 'check' 16 %} {% translate "Update status" %}</button></div>
+  </form>
+</dialog>
+<datalist id="skill-suggest-list"></datalist>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hiring.js' %}" defer></script>{% endblock %}

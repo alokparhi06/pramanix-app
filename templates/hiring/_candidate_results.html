@@ -1,0 +1,43 @@
+{% if page.object_list %}
+<div class="card card-flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr>
+      <th>{% translate "Candidate" %}</th><th>{% translate "Experience" %}</th><th>{% translate "Top skills" %}</th>
+      <th>{% translate "Latest assessment" %}</th><th class="right">{% translate "Applications" %}</th><th class="hide-md">{% translate "Resume" %}</th><th class="hide-md">{% translate "Owner" %}</th><th class="hide-lg">{% translate "Added" %}</th>
+    </tr></thead>
+    <tbody class="stagger">
+    {% for c in page.object_list %}
+      <tr data-href="{% url 'hiring:candidate_detail' c.pk %}">
+        <td><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="avatar">{{ c.name|initials }}</span>
+          <div><a class="bold" href="{% url 'hiring:candidate_detail' c.pk %}">{{ c.name }}</a>
+            <div class="xs subtle">{{ c.email }}{% if c.current_title %} · {{ c.current_title }}{% endif %}</div></div></div></td>
+        <td class="small">{% if c.total_experience_years is not None %}{{ c.total_experience_years|floatformat:"-1" }} {% translate "yrs" %}{% else %}<span class="subtle">—</span>{% endif %}</td>
+        <td><div class="chips">{% for s in c.skills.all|slice:":4" %}<span class="chip">{{ s.skill_name }}</span>{% endfor %}</div></td>
+        <td>{% with inv=c.latest_inv %}{% if inv %}
+          {% if inv.result_obj %}<a class="hr-latest" href="{{ inv.result_url }}"><span class="bold small">{{ inv.result_obj.percentage|floatformat:0 }}%</span>{% badge inv.result_obj.band inv.result_obj.get_band_display %}</a>
+          {% else %}{% badge inv.status inv.get_status_display %}{% endif %}
+          <div class="xs subtle" style="margin-top:3px">{{ inv.assessment.title|truncatechars:32 }}</div>
+          {% else %}<span class="xs subtle">{% translate "Not assessed" %}</span>{% endif %}{% endwith %}</td>
+        <td class="right bold">{{ c.n_apps }}</td>
+        <td class="hide-md">{% if c.parse_status == "none" %}<span class="xs subtle">{% translate "No resume" %}</span>{% else %}{% badge c.parse_status c.get_parse_status_display %}{% endif %}</td>
+        <td class="small hide-md">{{ c.owner.name }}</td>
+        <td class="small muted nowrap hide-lg">{{ c.created_at|date:"d M Y" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "hiring/_pagination.html" %}
+</div>
+{% else %}
+<div class="card"><div class="empty">
+  <div class="empty-icon">{% icon 'users' 28 %}</div>
+  {% if q %}
+    <h3>{% translate "No matching candidates" %}</h3>
+    <p>{% blocktranslate %}Nobody matches “{{ q }}”.{% endblocktranslate %}</p>
+  {% else %}
+    <h3>{% translate "No candidates yet" %}</h3>
+    <p>{% translate "Add a person with or without a resume, under a JD or for a skill-based test." %}</p>
+    <a class="btn btn-primary" href="{% url 'hiring:candidate_add' %}">{% icon 'plus' 16 %} {% translate "Add candidate" %}</a>
+  {% endif %}
+</div></div>
+{% endif %}

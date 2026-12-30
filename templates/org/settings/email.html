@@ -1,0 +1,59 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate data-ai-form id="email-form">{% csrf_token %}
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Email delivery" %}</h3>{% icon 'mail' 18 %}</div>
+    <p class="section-intro">{% translate "Pramanix emails candidate invitations, staff invites, password resets and results. Choose how these emails are sent, or switch emails off and share invitation links yourself." %}</p>
+    <div class="mode-options">
+      {% for radio in form.mode %}
+      <label class="mode-option">{{ radio.tag }}
+        <span class="mo-card">
+          <span class="mo-title">{% if radio.data.value == 'platform' %}{% icon 'shield-check' 16 %}{% elif radio.data.value == 'custom' %}{% icon 'send' 16 %}{% else %}{% icon 'x-circle' 16 %}{% endif %} {{ radio.choice_label }}</span>
+          <span class="xs subtle">{% if radio.data.value == 'platform' %}{% blocktranslate with f=platform_from %}Sent by Pramanix from {{ f }}, with your organisation's name.{% endblocktranslate %}{% if not platform_live %} <strong>{% translate "(Platform email is not set up on this installation yet.)" %}</strong>{% endif %}
+          {% elif radio.data.value == 'custom' %}{% translate "Gmail / Google Workspace, Microsoft 365, Zoho or any SMTP server. Emails come from your own address." %}
+          {% else %}{% translate "No emails are sent. Invitation links can still be copied and shared by hand." %}{% endif %}</span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card settings-card stack" data-custom-fields>
+    <div class="card-head"><h3>{% translate "Your SMTP server" %}</h3>
+      {% if password_saved %}<span class="key-saved">{% icon 'lock' 14 %} •••• {% translate "saved" %}</span>{% endif %}</div>
+    <div class="form-grid">
+      {% include "components/field.html" with field=form.host %}
+      {% include "components/field.html" with field=form.port %}
+      {% include "components/field.html" with field=form.security %}
+      {% include "components/field.html" with field=form.username %}
+      <div class="field span-2{% if form.password.errors %} has-error{% endif %}">
+        <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        <input type="password" name="password" id="{{ form.password.id_for_label }}" autocomplete="new-password"
+               placeholder="{% if password_saved %}•••• {% translate 'saved — type to replace' %}{% else %}{% translate 'For Gmail, paste the 16-letter app password' %}{% endif %}">
+        <span class="help">{{ form.password.help_text }}</span>
+        {{ form.password.errors }}
+        {% if password_saved %}<label class="check xs" style="margin-top:4px">{{ form.clear_password }} {{ form.clear_password.label }}</label>{% endif %}
+      </div>
+      {% include "components/field.html" with field=form.from_email %}
+      {% include "components/field.html" with field=form.from_name %}
+      {% include "components/field.html" with field=form.reply_to %}
+      <div></div>
+      <div class="span-2">{% include "components/field.html" with field=form.fallback_to_platform %}</div>
+    </div>
+    <div class="form-grid">
+      <div class="field span-2">
+        <label for="id_test_to">{% translate "Send a test email to" %}</label>
+        <input type="email" name="test_to" id="id_test_to" value="{{ test_to }}">
+      </div>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <button type="button" class="btn btn-soft" hx-post="{% url 'org:email_test' %}" hx-include="#email-form" hx-target="#email-test-result" hx-swap="innerHTML">
+        <span class="spinner"></span>{% icon 'send' 16 %} {% translate "Send test email" %}</button>
+      {% if cfg.last_tested_at %}<span class="xs subtle">{% blocktranslate with when=cfg.last_tested_at|timesince %}Last tested {{ when }} ago{% endblocktranslate %} ·
+        {% if cfg.last_test_ok %}<span style="color:var(--success)">{% translate "OK" %}</span>{% else %}<span style="color:var(--danger)">{% translate "failed" %}</span>{% endif %}</span>{% endif %}
+    </div>
+    <div id="email-test-result" class="test-result" aria-live="polite"></div>
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Save email delivery" %}</button></div>
+</form>
+{% endblock %}

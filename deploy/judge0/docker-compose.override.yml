@@ -1,0 +1,18 @@
+# Copy this file into the unzipped Judge0 release folder (next to its docker-compose.yml).
+# Docker Compose picks it up automatically. It:
+#   - stops Judge0 from publishing port 2358 to the internet (Docker bypasses ufw),
+#     keeping it on 127.0.0.1 only for testing with curl from the server itself;
+#   - joins the "pmx_judge0" network under the name "judge0", so Pramanix uses JUDGE0_URL=http://judge0:2358.
+# Needs Docker Compose 2.24.4 or newer (for !override).
+services:
+  server:
+    ports: !override
+      - "127.0.0.1:2358:2358"
+    networks:
+      default: {}
+      pmx_judge0:
+        aliases: [judge0]
+
+networks:
+  pmx_judge0:
+    external: true

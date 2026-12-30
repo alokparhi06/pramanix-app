@@ -1,0 +1,55 @@
+{% load assess_ui %}
+<article class="q-item is-editing" id="item-{{ item.pk }}">
+  <form hx-post="{% url 'assessments:item_edit' a.pk item.pk %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML" class="stack" novalidate>
+    <div class="row-between">
+      <h4 style="margin:0">{% blocktranslate with n=item.sequence %}Edit question {{ n }}{% endblocktranslate %}</h4>
+      <span class="chip xs">{{ item.question.skill_name }}</span>
+    </div>
+    {% if error %}<div class="alert alert-danger">{% icon 'alert-triangle' 16 %} <span>{{ error }}</span></div>{% endif %}
+    <div class="form-grid">
+      <div class="field"><label for="type-{{ item.pk }}">{% translate "Type" %}</label>
+        <select id="type-{{ item.pk }}" name="type">
+          <option value="mcq_single" {% if draft.type == "mcq_single" %}selected{% endif %}>{% translate "Single choice" %}</option>
+          <option value="mcq_multi" {% if draft.type == "mcq_multi" %}selected{% endif %}>{% translate "Multiple choice" %}</option>
+          <option value="true_false" {% if draft.type == "true_false" %}selected{% endif %}>{% translate "True / False" %}</option>
+        </select></div>
+      <div class="row" style="gap:12px;align-items:flex-end">
+        <div class="field grow"><label for="diff-{{ item.pk }}">{% translate "Difficulty" %}</label>
+          <select id="diff-{{ item.pk }}" name="difficulty">
+            <option value="easy" {% if draft.difficulty == "easy" %}selected{% endif %}>{% translate "Easy" %}</option>
+            <option value="medium" {% if draft.difficulty == "medium" %}selected{% endif %}>{% translate "Medium" %}</option>
+            <option value="hard" {% if draft.difficulty == "hard" %}selected{% endif %}>{% translate "Hard" %}</option>
+          </select></div>
+        <div class="field" style="width:110px"><label for="pts-{{ item.pk }}">{% translate "Points" %}</label>
+          <input id="pts-{{ item.pk }}" type="number" name="points" min="0.25" max="100" step="0.25" value="{{ draft.points }}"></div>
+      </div>
+      <div class="field span-2"><label for="text-{{ item.pk }}">{% translate "Question" %}</label>
+        <textarea id="text-{{ item.pk }}" name="text" rows="3" required>{{ draft.text }}</textarea></div>
+    </div>
+    <div>
+      <div class="label" style="margin-bottom:8px">{% translate "Options — tick the correct answer(s)" %}</div>
+      <div data-options>
+        {% for o in draft.options %}
+        <div class="opt-edit" data-opt-row>
+          <label class="correct-toggle" title="{% translate 'Correct answer' %}"><input type="checkbox" name="option_correct" value="{{ forloop.counter0 }}" {% if o.is_correct %}checked{% endif %}><span data-opt-key class="bold">{{ forloop.counter0|letter }}</span></label>
+          <input type="text" name="option_text" value="{{ o.text }}" aria-label="{% translate 'Option text' %}">
+          <button class="btn btn-ghost btn-icon btn-sm" type="button" data-remove-option aria-label="{% translate 'Remove option' %}">{% icon 'x' 14 %}</button>
+        </div>
+        {% endfor %}
+      </div>
+      <template data-option-tpl><div class="opt-edit" data-opt-row>
+        <label class="correct-toggle" title="{% translate 'Correct answer' %}"><input type="checkbox" name="option_correct" value=""><span data-opt-key class="bold"></span></label>
+        <input type="text" name="option_text" aria-label="{% translate 'Option text' %}">
+        <button class="btn btn-ghost btn-icon btn-sm" type="button" data-remove-option aria-label="{% translate 'Remove option' %}">{% icon 'x' 14 %}</button>
+      </div></template>
+      <button class="btn btn-ghost btn-sm" type="button" data-add-option style="margin-top:8px">{% icon 'plus' 14 %} {% translate "Add option" %}</button>
+    </div>
+    <div class="field"><label for="expl-{{ item.pk }}">{% translate "Explanation" %}</label>
+      <textarea id="expl-{{ item.pk }}" name="explanation" rows="2">{{ draft.explanation }}</textarea></div>
+    {% if item.question.status != "draft" %}<p class="xs subtle">{% icon 'info' 14 %} {% translate "This is a bank question; your edits are saved as a new version for this paper only." %}</p>{% endif %}
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-ghost" type="button" hx-get="{% url 'assessments:item' a.pk item.pk %}" hx-target="#item-{{ item.pk }}" hx-swap="outerHTML">{% translate "Cancel" %}</button>
+      <button class="btn btn-primary" type="submit"><span class="spinner"></span>{% icon 'check' 16 %} {% translate "Save question" %}</button>
+    </div>
+  </form>
+</article>

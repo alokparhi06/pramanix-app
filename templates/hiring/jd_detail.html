@@ -1,0 +1,100 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{{ jd.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'hiring:jd_list' %}">{% translate "Job descriptions" %}</a> {% icon 'chevron-right' 12 %} {{ jd.title }}</div>
+<div class="page-head">
+  <div>
+    <div class="row" style="gap:10px"><h1 style="margin:0">{{ jd.title }}</h1>{% badge jd.status jd.get_status_display %}{% if jd.seniority %}<span class="badge badge-accent">{{ jd.get_seniority_display }}</span>{% endif %}</div>
+    <p class="row small" style="gap:14px">
+      {% if jd.department %}<span>{% icon 'layers' 14 %} {{ jd.department }}</span>{% endif %}
+      {% if jd.location %}<span>{% icon 'globe' 14 %} {{ jd.location }}</span>{% endif %}
+      <span>{% icon 'clock' 14 %} {{ jd.get_employment_type_display }}</span>
+      <span>{% icon 'award' 14 %} {{ jd.experience_min|floatformat:"-1" }}–{{ jd.experience_max|floatformat:"-1" }} {% translate "years" %}</span>
+      <span>{% icon 'user' 14 %} {{ jd.owner.name }}</span>
+    </p>
+  </div>
+  <div class="row">
+    {% if jd.status != "closed" %}
+    <a class="btn" href="{% url 'hiring:bulk_upload' jd.pk %}">{% icon 'upload' 16 %} {% translate "Bulk upload" %}</a>
+    <a class="btn btn-primary" href="{% url 'hiring:jd_candidate_add' jd.pk %}">{% icon 'plus' 16 %} {% translate "Add candidate" %}</a>
+    {% endif %}
+    <div class="dropdown">
+      <button class="btn btn-icon" data-dropdown aria-label="{% translate 'More actions' %}">{% icon 'more' 16 %}</button>
+      <div class="dropdown-menu">
+        <a class="dropdown-item" href="{% url 'hiring:jd_edit' jd.pk %}">{% icon 'edit' 16 %} {% translate "Edit JD" %}</a>
+        <form method="post" action="{% url 'hiring:jd_duplicate' jd.pk %}">{% csrf_token %}<button class="dropdown-item">{% icon 'copy' 16 %} {% translate "Duplicate" %}</button></form>
+        <form method="post" action="{% url 'hiring:jd_reextract' jd.pk %}">{% csrf_token %}<button class="dropdown-item" data-confirm="{% translate 'Re-extract skills with AI? Your skill edits may be replaced.' %}">{% icon 'refresh' 16 %} {% translate "Re-extract skills" %}</button></form>
+        {% if jd.source_file_path %}<a class="dropdown-item" href="{% url 'hiring:jd_source' jd.pk %}">{% icon 'download' 16 %} {% translate "Download source file" %}</a>{% endif %}
+        {% if jd.status == "open" %}
+        <form method="post" action="{% url 'hiring:jd_status' jd.pk %}">{% csrf_token %}<input type="hidden" name="status" value="closed">
+          <button class="dropdown-item" data-confirm="{% translate 'Close this JD? A closed JD accepts no new candidates.' %}">{% icon 'lock' 16 %} {% translate "Close JD" %}</button></form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if job %}
+<div class="card card-tight ai-glow" style="margin-bottom:16px">
+  <div class="row"><span class="kpi-icon">{% icon 'sparkles' 18 %}</span>
+    <div class="grow"><div class="bold">{% translate "Extracting skills with AI…" %}</div>
+      <div {% if job_url %}hx-get="{{ job_url }}" hx-trigger="load" {% endif %}hx-swap="innerHTML"><div class="progress is-indeterminate"><span></span></div></div>
+    </div>
+  </div>
+</div>
+{% elif jd.extraction_status == "failed" %}
+<div class="alert alert-danger" style="margin-bottom:16px">{% icon 'alert-triangle' %}<div class="grow">{% translate "Skill extraction failed. Add skills manually or try again." %}</div>
+  <form method="post" action="{% url 'hiring:jd_reextract' jd.pk %}">{% csrf_token %}<button class="btn btn-sm">{% icon 'refresh' 14 %} {% translate "Retry" %}</button></form></div>
+{% endif %}
+{% if bulk_job %}
+<a class="alert alert-info" style="margin-bottom:16px" href="{% url 'hiring:bulk_status' jd.pk bulk_job.pk %}">{% icon 'upload' %}<div class="grow">{% translate "A bulk upload is in progress." %} <strong>{% translate "View progress" %}</strong></div></a>
+{% endif %}
+
+{% if jd.status == "draft" %}
+<div class="card card-tight hr-open-card" style="margin-bottom:16px">
+  <div class="row">
+    <span class="kpi-icon">{% icon 'flag' 18 %}</span>
+    <div class="grow">
+      <div class="bold">{% translate "This JD is a draft" %}</div>
+      {% if open_errors %}{% for e in open_errors %}<div class="xs" style="color:var(--warning)">{{ e }}</div>{% endfor %}
+      {% else %}<div class="xs subtle">{% translate "Review the skills, then open the JD to start screening." %}</div>{% endif %}
+    </div>
+    <form method="post" action="{% url 'hiring:jd_status' jd.pk %}">{% csrf_token %}<input type="hidden" name="status" value="open">
+      <button class="btn btn-primary" {% if open_errors %}disabled{% endif %}>{% icon 'play' 16 %} {% translate "Open JD" %}</button></form>
+  </div>
+</div>
+{% elif jd.status == "closed" %}
+<div class="alert alert-info" style="margin-bottom:16px">{% icon 'lock' %}<div>{% translate "This JD is closed and accepts no new candidates." %}</div></div>
+{% endif %}
+
+<div class="split hr-jd-split">
+  <div>{% include "hiring/_pipeline.html" %}</div>
+  <aside class="stack">
+    {% include "hiring/_jd_skills.html" %}
+    <details class="card card-tight hr-jd-text">
+      <summary class="bold">{% icon 'file-text' 16 %} {% translate "Job description text" %}</summary>
+      <div class="small muted hr-prewrap">{{ jd.description_text }}</div>
+    </details>
+  </aside>
+</div>
+
+<dialog class="modal" id="status-modal">
+  <form method="post" action="" data-status-form>{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="modal-body stack">
+      <h3>{% translate "Change status" %}</h3>
+      <p class="muted small" data-status-name></p>
+      <div class="field"><label for="status-select">{% translate "New status" %}</label>
+        <select name="status" id="status-select">{% for v, label in decisions %}<option value="{{ v }}">{% translate label %}</option>{% endfor %}</select></div>
+      <div class="field"><label for="status-note">{% translate "Note" %} <span class="subtle xs">({% translate "optional" %})</span></label>
+        <textarea name="note" id="status-note" rows="3" maxlength="500" placeholder="{% translate 'Why this decision? Kept with the application and in the audit log.' %}"></textarea></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-modal>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Update status" %}</button></div>
+  </form>
+</dialog>
+<datalist id="skill-suggest-list"></datalist>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hiring.js' %}" defer></script>{% endblock %}

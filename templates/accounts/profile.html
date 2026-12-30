@@ -1,0 +1,16 @@
+{% extends "layouts/staff.html" %}
+{% block title %}{% translate "My profile" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "My profile" %}</h1><p>{{ request.user.email }} · {{ request.user.get_role_display }}</p></div></div>
+<div class="card" style="max-width:640px">
+  <form method="post" class="stack" novalidate>{% csrf_token %}
+    <div class="form-grid">
+      {% include "components/field.html" with field=form.name %}
+      {% include "components/field.html" with field=form.title %}
+      {% include "components/field.html" with field=form.preferred_language cls="span-2" %}
+    </div>
+    <div class="row"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+      <a class="btn btn-ghost" href="{% url 'accounts:change_password' %}">{% icon 'key' 16 %} {% translate "Change password" %}</a></div>
+  </form>
+</div>
+{% endblock %}

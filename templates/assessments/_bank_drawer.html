@@ -1,0 +1,26 @@
+{% load assess_ui %}
+<div class="stack animate-in">
+  <div class="q-meta"><span class="chip xs">{{ q.skill_name }}</span>{% badge q.difficulty %}{% badge q.status %}
+    {% with pv=q|pvalue_pct %}{% if pv != None %}<span class="xs subtle">{% blocktranslate with p=pv c=q.times_correct n=q.times_served %}{{ p }}% correct ({{ c }} of {{ n }}){% endblocktranslate %}</span>{% else %}<span class="xs subtle">{% translate "Not served yet" %}</span>{% endif %}{% endwith %}</div>
+  {% if q.type == "coding" %}
+    <h3>{{ q.title }}</h3>
+    <div class="q-body small">{{ q.text }}</div>
+    {% if coding %}
+      {% if coding.problem.input_format %}<div><div class="label">{% translate "Input format" %}</div><div class="small muted" style="white-space:pre-wrap">{{ coding.problem.input_format }}</div></div>{% endif %}
+      {% if coding.problem.output_format %}<div><div class="label">{% translate "Output format" %}</div><div class="small muted" style="white-space:pre-wrap">{{ coding.problem.output_format }}</div></div>{% endif %}
+      <dl class="kv"><dt>{% translate "Limits" %}</dt><dd>{{ coding.problem.time_limit_ms }} ms · {{ coding.problem.memory_mb }} MB</dd>
+        <dt>{% translate "Languages" %}</dt><dd>{{ coding.problem.allowed_languages|join:", " }}</dd>
+        <dt>{% translate "Test cases" %}</dt><dd>{% blocktranslate with v=coding.visible|length h=coding.hidden_count %}{{ v }} visible, {{ h }} hidden{% endblocktranslate %}</dd>
+        <dt>{% translate "Verification" %}</dt><dd>{% badge coding.problem.verification_status %}</dd></dl>
+      {% for c in coding.visible %}<div class="case-row mono"><span class="grow">{{ c.input|truncatechars:80 }}</span>{% icon 'arrow-right' 14 %}<span>{{ c.expected_output|truncatechars:60 }}</span></div>{% endfor %}
+    {% endif %}
+  {% else %}
+    <div class="q-body">{{ q.text }}</div>
+    <ul class="q-opts">{% for o in q.options.all %}<li class="{% if o.is_correct %}is-correct{% endif %}"><span class="k">{{ forloop.counter0|letter }}</span><span class="grow">{{ o.text }}</span></li>{% endfor %}</ul>
+    {% if q.explanation %}<div class="q-expl"><strong>{% translate "Why:" %}</strong> {{ q.explanation }}</div>{% endif %}
+  {% endif %}
+  {% if used %}
+  <div><div class="label" style="margin-bottom:6px">{% translate "Used in" %}</div>
+    {% for u in used %}<a class="row small" style="padding:4px 0" href="{% url 'assessments:review' u.assessment_id %}">{% icon 'clipboard-check' 14 %} {{ u.assessment.title|truncatechars:60 }}</a>{% endfor %}</div>
+  {% endif %}
+</div>

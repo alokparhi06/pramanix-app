@@ -1,0 +1,40 @@
+{% extends "org/settings/base.html" %}
+{% load humanize %}
+{% block section %}
+<div class="card settings-card">
+  <div class="card-head"><h3>{% translate "Usage this month" %}</h3>
+    <span class="xs subtle">{% blocktranslate with since=usage.month_start|date:"j M Y" %}Since {{ since }}{% endblocktranslate %}{% if plan %} · {% translate "Plan" %} <strong>{{ plan }}</strong>{% endif %}</span></div>
+  <div class="grid grid-auto stagger">
+    <div class="card card-tight kpi usage-tile"><span class="kpi-label">{% icon 'send' 14 %} {% translate "Assessments sent" %}</span><span class="kpi-value" data-count="{{ usage.assessments_sent }}">0</span></div>
+    <div class="card card-tight kpi usage-tile"><span class="kpi-label">{% icon 'users' 14 %} {% translate "Candidates added" %}</span><span class="kpi-value" data-count="{{ usage.candidates_added }}">0</span></div>
+    <div class="card card-tight kpi usage-tile"><span class="kpi-label">{% icon 'sparkles' 14 %} {% translate "AI calls" %}</span><span class="kpi-value" data-count="{{ usage.ai_calls }}">0</span>
+      <span class="xs subtle">{% blocktranslate with e=usage.ai_errors f=usage.ai_fallbacks %}{{ e }} errors · {{ f }} via fallback{% endblocktranslate %}</span></div>
+    <div class="card card-tight kpi usage-tile"><span class="kpi-label">{% icon 'cpu' 14 %} {% translate "AI tokens" %}</span><span class="kpi-value">{{ usage.ai_tokens|intcomma }}</span>
+      <span class="xs subtle">{% blocktranslate with i=usage.ai_tokens_in|intcomma o=usage.ai_tokens_out|intcomma %}{{ i }} in · {{ o }} out{% endblocktranslate %}</span></div>
+    <div class="card card-tight kpi usage-tile"><span class="kpi-label">{% icon 'code' 14 %} {% translate "Coding submissions" %}</span><span class="kpi-value" data-count="{{ usage.coding_submissions }}">0</span></div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-top:16px;align-items:start">
+  <div class="card">
+    <div class="card-head"><h3>{% translate "AI usage by feature" %}</h3></div>
+    {% if usage.ai_by_feature %}
+    <table class="table"><thead><tr><th>{% translate "Feature" %}</th><th class="right">{% translate "Calls" %}</th><th class="right">{% translate "Tokens" %}</th></tr></thead>
+      <tbody>{% for f in usage.ai_by_feature %}<tr><td class="mono small">{{ f.feature }}</td><td class="right">{{ f.calls }}</td><td class="right">{{ f.tokens|intcomma }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty" style="padding:28px 12px"><span class="empty-icon">{% icon 'sparkles' 26 %}</span><span class="small">{% translate "No AI calls this month." %}</span></div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>{% translate "Plan limits" %}</h3></div>
+    {% if limits %}
+    <div class="stack">
+      {% for l in limits %}
+      <div>
+        <div class="row-between small"><span>{{ l.label }}</span><span class="bold">{% if l.used is not None %}{{ l.used }} / {% endif %}{{ l.limit }}</span></div>
+        {% if l.percent is not None %}<div class="progress" style="margin-top:6px"><span style="width:{{ l.percent }}%{% if l.percent >= 90 %};background:var(--danger){% endif %}"></span></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty" style="padding:28px 12px"><span class="empty-icon">{% icon 'layers' 26 %}</span><span class="small">{% translate "Your plan has no usage limits set." %}</span></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

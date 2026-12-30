@@ -1,0 +1,1432 @@
+﻿Pramanix — Functional PRD v3
+Nov 12, 2026 · @Alok
+1. Document control
+Item
+ | Value
+ | Product
+ | Pramanix by PraAmit Technologies
+ | Document
+ | Functional PRD, version 3.0
+ | Status
+ | Baseline for Phase 1 build
+ | Owner
+ | Alok Kumar Parhi, Technical Lead
+ | Supersedes
+ | Pramanix SaaS PRD v2
+ | Companion documents
+ | Developer Handbook, Phase 1 Backlog sheet, Database Design (Word), User Stories (Word)
+ | What changed from v2.
+Area
+ | v2
+ | v3 (this document)
+ | Hosting
+ | Azure
+ | Client-provided IONOS VPS; Azure used only for Azure OpenAI
+ | Database
+ | One shared database with row-level security
+ | PostgreSQL 16: one platform database plus one database per client organisation
+ | Onboarding
+ | Organisation self-signup
+ | No signup in Phase 1: PraAmit creates tenants and staff users by CLI and hands over credentials
+ | Platform owner console
+ | Phase 1
+ | Later; Phase 1 runs with CLI tools
+ | Assessments
+ | Always against a JD
+ | JD-based, skill-based (no JD) and reusable templates
+ | Question model
+ | MCQ only
+ | Type-based model, MCQ in Phase 1, coding tests added in Phase 2 without schema rework
+ | Scoring
+ | Per question count
+ | Points per question, points-weighted results
+ | Product name
+ | PraAmit SkillAssess
+ | Pramanix
+ | 2. Product overview
+Pramanix lets a company's HR team screen candidates with AI-generated, anti-cheating technical assessments, built from a job description or from chosen skills, and gives both HR and the candidate a clear, verifiable report.
+Problem. Recruiters screen technical candidates by gut feel and phone calls. Paid assessment tools charge per test, lock reports behind higher plans, and need someone to write questions. Clients ask staffing firms for evidence of skill, not just a resume.
+Solution. HR uploads a JD and resumes; Pramanix scores each resume against the JD, drafts a skill-specific MCQ paper with AI, HR reviews and sends it, the candidate takes it under browser monitoring, and Pramanix produces a scored, branded report. The candidate can share a verified version on LinkedIn.
+Users.
+Role
+ | Who
+ | Main goal
+ | Org Admin
+ | Client's HR head
+ | Configure the organisation, branding, AI provider, rules
+ | HR
+ | Recruiter
+ | Screen and assess candidates quickly and fairly
+ | Candidate
+ | Applicant or employee being assessed
+ | Take the test easily, see and share the result
+ | PraAmit operator
+ | PraAmit team
+ | Create tenants and users, support (CLI in Phase 1)
+ | Goals and success measures for Phase 1.
+Goal
+ | Measure
+ | Target
+ | Fast screening
+ | JD plus resume to a reviewed, sent assessment
+ | Under 10 minutes
+ | Trustworthy questions
+ | AI questions accepted by HR without edits
+ | 80% or more
+ | Correct answer keys
+ | Questions later found with a wrong key
+ | Under 3%
+ | Reliable tests
+ | Attempts lost to crashes or network drops
+ | Zero
+ | Useful reports
+ | Submitted tests with a report HR can send without edits
+ | 100%
+ | Isolation
+ | Cross-tenant data access in tests and production
+ | Zero
+ | Low running cost
+ | Monthly infra plus AI at 500 candidates
+ | About INR 4,000 to 6,000
+ | 3. Scope
+Phase 1 is the complete loop for one or a few client organisations, operated by PraAmit through CLI tools. Phase 2 adds coding tests and stronger proctoring. Platform self-service comes when more clients arrive.
+Area
+ | Phase 1
+ | Phase 2
+ | Later
+ | Tenants and users
+ | Tenant and staff users created by CLI; credentials handed over; forced password change
+ | HR user management screens for Org Admin
+ | Self-signup, plans and billing, platform owner console
+ | Job descriptions
+ | Create, AI skill extraction, open and close
+ | JD templates
+ | ATS import
+ | Candidates
+ | Add with resume or without; bulk upload; AI parsing; resume-to-JD match score
+ | Talent pool search by skill
+ | ATS sync
+ | Assessments
+ | JD-based, skill-based and template; AI generation; mandatory HR review; org question bank; MCQ (single, multi, true/false)
+ | Coding and SQL problems with test cases
+ | Adaptive tests
+ | Test taking
+ | OTP login, candidate home, timed test, autosave, resume after crash
+ | In-browser code editor and sandbox
+ | Mobile app
+ | Anti-cheating
+ | Fullscreen, focus and tab tracking, copy-paste and shortcut blocking, single device, timing flags, integrity score
+ | Webcam snapshots, screen-share check, code similarity
+ | Human proctors
+ | Results
+ | Scores by skill and section, integrity timeline, question review, HR PDF, CSV export
+ | Candidate comparison
+ | Analytics dashboards
+ | Sharing
+ | Candidate report, public verify link, LinkedIn share, revoke
+ | 
+ | 
+ | AI provider
+ | Platform default Azure OpenAI; organisation can bring its own provider
+ | Per-feature routing, cost caps
+ | 
+ | Access
+ | Email and password for staff, email OTP for candidates
+ | TOTP for Org Admin
+ | SSO (Azure AD, Google)
+ | Out of scope for this PRD: payments, multi-language UI, video interviews, background checks, public job board.
+Scope addition (v3.1). Coding assessment and the four-layer proctoring model are now planned for build in Phase 2 sprints S9 to S13, in this order: coding assessment basic flow, proctoring Layer 1 (browser lock), Layer 4 (test design), Layer 2 (webcam), Layer 3 (screen). Requirements are in 7.13 and 7.14 and take forward AIG-09, TST-07 and ACH-08.
+4. Roles and permissions
+Org Admin and HR belong to exactly one organisation and sign in on its subdomain. A candidate is one global identity who may be assessed by several organisations and only ever sees their own data.
+Capability
+ | Org Admin
+ | HR
+ | Candidate
+ | PraAmit operator
+ | Create tenant and staff users
+ | 
+ | 
+ | 
+ | ✔ (CLI)
+ | Organisation settings, branding, anti-cheating limits, retention
+ | ✔
+ | 
+ | 
+ | 
+ | AI provider configuration
+ | ✔
+ | 
+ | 
+ | 
+ | Retire questions in the org bank
+ | ✔
+ | 
+ | 
+ | 
+ | Create and manage JDs
+ | ✔
+ | ✔
+ | 
+ | 
+ | Add candidates, scan resumes, see match scores
+ | ✔
+ | ✔
+ | 
+ | 
+ | Generate, review, approve and send assessments
+ | ✔
+ | ✔
+ | 
+ | 
+ | Re-issue links, shortlist, reject
+ | ✔
+ | ✔
+ | 
+ | 
+ | View results and HR reports
+ | All
+ | Own candidates, or all if the org allows
+ | 
+ | 
+ | Sign in by OTP, see own assessments, take tests
+ | 
+ | 
+ | ✔
+ | 
+ | View own report, share and revoke
+ | 
+ | 
+ | ✔ (if the org allows)
+ | 
+ | Delete own account
+ | 
+ | 
+ | ✔
+ | 
+ | Support access to a tenant
+ | 
+ | 
+ | 
+ | ✔, audited
+ | 5. Key concepts
+Term
+ | Meaning
+ | Tenant / organisation
+ | A client company. Has its own subdomain (acme.pramanix.ai) and its own database
+ | JD
+ | A job description with extracted skills marked core or nice to have, and an experience range
+ | Candidate
+ | A person known globally by email; can be assessed by many organisations
+ | Org candidate
+ | The candidate as known inside one organisation: resume, parsed details, skills, experience. Exists with or without a JD
+ | Application
+ | An org candidate considered for one JD; holds the match score and pipeline status
+ | Match score
+ | 0 to 100 score of a resume against a JD, computed in code from five parts
+ | Question bank
+ | The organisation's approved questions, built up from every paper HR approves
+ | Assessment
+ | A paper: purpose (JD-based, skill-based, template), questions with points, duration, pass threshold
+ | Invitation
+ | One send of an assessment to a candidate, with a unique link and expiry; a candidate can have many
+ | Attempt
+ | The candidate's sitting of one invitation, with a server-controlled deadline
+ | Integrity score
+ | 0 to 100 signal built from monitoring events, labelled High, Medium or Low
+ | Band
+ | Strong, Good, Average or Weak, from the overall score
+ | Candidate report
+ | Candidate-safe view: band or score, skills, date, verification ID
+ | Share link
+ | Public read-only copy of the candidate report, revocable
+ | 6. User journeys
+6.1 JD-based screening (HR)
+HR signs in on the organisation subdomain and creates a JD by pasting or uploading it.
+Pramanix extracts skills (core or nice to have) and seniority; HR adjusts and opens the JD.
+HR adds candidates with resumes, one by one or in bulk. Each resume is parsed once per organisation; an application is created for the JD with a match score and breakdown.
+HR picks a candidate and creates an assessment: skills and difficulty are prefilled from the JD, resume and experience.
+AI drafts the paper; HR reviews every question, edits, regenerates, replaces or deletes, then approves.
+HR sends the link; the candidate receives a branded email.
+After submission HR sees score, skill breakdown, integrity timeline and question review, adds a recommendation, downloads the branded PDF and marks the application shortlisted or rejected.
+6.2 Skill-based assessment, no JD (HR)
+HR adds a person, with or without a resume, and enters experience if there is no resume.
+HR chooses Skill-based test, picks skills from the skill master, a level, question count and duration.
+Generation, review, send and results work exactly as in 6.1, without a JD or match score.
+If the person later applies for a JD, the existing resume and skills are reused.
+6.3 Taking a test (candidate)
+Candidate opens the email link, enters the email and a one-time code.
+Candidate home lists every assessment from every organisation: pending, in progress, submitted.
+Landing page shows organisation, role, duration, number of questions and monitoring rules; candidate consents and starts.
+Test runs in fullscreen with one question per screen, a server timer and autosave. Leaving fullscreen, switching tabs, pasting or right-clicking is blocked or recorded, with warnings.
+Candidate submits, or the test submits automatically at time-out or at the focus limit.
+If the organisation allows, the candidate sees a report and can share a public link on LinkedIn, and revoke it later.
+7. Functional requirements
+Priority: Must (Phase 1 release blocker), Should (Phase 1 if time allows), P2 (Phase 2). IDs are stable and used in stories and test cases.
+7.1 ACC: Accounts and access
+ID
+ | Requirement
+ | Priority
+ | ACC-01
+ | There is no self-signup page or endpoint. PraAmit creates a tenant with create-tenant (slug, name) which provisions its database, storage and default settings.
+ | Must
+ | ACC-02
+ | PraAmit creates staff users with create-user (tenant, email, name, role org_admin or hr). A temporary password is generated, shown once, valid 24 hours; reset-password issues a new one.
+ | Must
+ | ACC-03
+ | Staff sign in only on their organisation's subdomain with email and password. Unknown or suspended tenants are refused.
+ | Must
+ | ACC-04
+ | On first sign-in, or after a reset, the user must set a new password before doing anything else. Policy: 10+ characters with a digit, not the email.
+ | Must
+ | ACC-05
+ | Five wrong passwords lock the account for 15 minutes. Forgot password sends a one-time link valid 30 minutes.
+ | Must
+ | ACC-06
+ | Sessions: 15-minute access token and 8-hour refresh for staff; deactivation, password or role change ends access on the next request.
+ | Must
+ | ACC-07
+ | Candidates sign in with a 6-digit email OTP valid 10 minutes; five wrong codes lock for 15 minutes. A code is sent only if that email has an invitation; the on-screen response is the same either way.
+ | Must
+ | ACC-08
+ | Each organisation keeps at least one active Org Admin.
+ | Must
+ | ACC-09
+ | Org Admin can invite, deactivate and reactivate HR users from a screen.
+ | P2
+ | ACC-10
+ | Optional TOTP two-factor for Org Admins; SSO later.
+ | P2
+ | 7.2 ORG: Organisation settings
+ID
+ | Requirement
+ | Priority
+ | ORG-01
+ | Branding: logo (PNG or SVG up to 1 MB), brand colour, report footer; applied to HR PDF, candidate report, test header and emails.
+ | Must
+ | ORG-02
+ | Defaults: duration, pass threshold, bank mix percentage, negative marking on or off.
+ | Must
+ | ORG-03
+ | Anti-cheating: allowed focus events before auto-submit (1 to 10, default 3) and integrity weights. Changes apply to assessments sent afterwards.
+ | Must
+ | ORG-04
+ | Visibility: whether HR sees all candidates or only their own.
+ | Must
+ | ORG-05
+ | Candidate report mode: off, band only, or score and band. Turning it off disables all existing share links.
+ | Must
+ | ORG-06
+ | Data retention: 30 to 730 days (default 180); shows how many records are due.
+ | Must
+ | ORG-07
+ | Usage view: assessments sent, candidates, AI usage this month.
+ | Should
+ | 7.3 JD: Job descriptions
+ID
+ | Requirement
+ | Priority
+ | JD-01
+ | Create a JD with title, department, location, experience min and max, employment type, and text pasted or uploaded (PDF, DOCX, TXT). Image-only PDFs are rejected.
+ | Must
+ | JD-02
+ | AI extracts skills, each core or nice to have, and seniority, within 20 seconds. HR can add, remove and re-weight skills.
+ | Must
+ | JD-03
+ | Statuses Draft, Open, Closed. A JD opens only with at least one skill and min experience not above max. Closed JDs accept no new candidates.
+ | Must
+ | JD-04
+ | JD list with search, status filter, owner and candidate count; duplicate a JD.
+ | Should
+ | 7.4 CAN: Candidates and match score
+ID
+ | Requirement
+ | Priority
+ | CAN-01
+ | Add a candidate with name, email, phone and an optional resume (PDF or DOCX up to 5 MB), either under a JD or with no JD.
+ | Must
+ | CAN-02
+ | One record per person per organisation: the resume is parsed once and reused across JDs. Duplicate email warns but does not block adding to another JD.
+ | Must
+ | CAN-03
+ | AI parsing extracts contact details, total experience, skills with years, roles, education and certifications within 30 seconds. HR can edit skills and experience.
+ | Must
+ | CAN-04
+ | For each JD application, a match score 0 to 100 with five parts (see 8.1), plus matched, partial and missing skills. Editing skills recomputes instantly.
+ | Must
+ | CAN-05
+ | Candidate list per JD sortable by match score and filterable by status.
+ | Must
+ | CAN-06
+ | Bulk upload of up to 50 resumes or a zip under one JD, with per-file progress and errors.
+ | Should
+ | CAN-07
+ | Application statuses: Added, Scanned, Assessment sent, In progress, Submitted, Shortlisted, Rejected; status changes take an optional note and are audited.
+ | Must
+ | 7.5 AIG: Assessment generation and review
+ID
+ | Requirement
+ | Priority
+ | AIG-01
+ | Three purposes: JD-based (linked to an application), skill-based (a person, no JD) and template (reusable, no person).
+ | Must
+ | AIG-02
+ | Setup: skills (prefilled from JD and resume for JD-based; chosen from the skill master for skill-based), questions per skill, difficulty profile (Junior, Mid, Senior or custom), duration, pass threshold, optional instruction to the AI. 5 to 60 questions.
+ | Must
+ | AIG-03
+ | Generation mixes approved bank questions (per the org bank mix) with AI-drafted ones, and shows progress. A 20-question paper is ready within 60 seconds.
+ | Must
+ | AIG-04
+ | Every question is validated before HR sees it: correct option count, at least one correct answer, no duplicate options, explanation present, not a near-duplicate of another question in the paper or bank. Failures are regenerated up to three times.
+ | Must
+ | AIG-05
+ | Review screen shows every question with options, correct answer, explanation, skill, difficulty, points and source (AI or bank). HR can edit text and options, change the correct answer, change points, regenerate one question, replace it from the bank, delete it or add from the bank.
+ | Must
+ | AIG-06
+ | Approve requires at least 5 questions; nothing is sent before approval. Approval freezes the paper.
+ | Must
+ | AIG-07
+ | Approved questions are saved to the org bank with skill, difficulty, type and source. A candidate never receives the same bank question twice within 90 days.
+ | Must
+ | AIG-08
+ | Question types in Phase 1: single-choice, multi-choice, true/false. Default 1 point each.
+ | Must
+ | AIG-09
+ | Coding and SQL questions with sample and hidden test cases, languages, starter code, time and memory limits; typical 5 to 20 points.
+ | P2
+ | AIG-10
+ | If the AI fails after retries, HR can retry or build the paper from the bank only.
+ | Must
+ | 7.6 INV: Invitations
+ID
+ | Requirement
+ | Priority
+ | INV-01
+ | Send an approved assessment by email with validity 24 hours to 14 days (default 72 hours) and an optional message; copy-link also available.
+ | Must
+ | INV-02
+ | A candidate can receive many assessments; each send is an independent invitation and result.
+ | Must
+ | INV-03
+ | Re-issue requires a reason, supersedes the old link and keeps the old attempt visible.
+ | Must
+ | INV-04
+ | Reminder email 24 hours before expiry if not started; expired links show the HR contact.
+ | Should
+ | 7.7 TST: Taking the test
+ID
+ | Requirement
+ | Priority
+ | TST-01
+ | Candidate home lists all assessments grouped by organisation with status and deadline.
+ | Must
+ | TST-02
+ | Landing page shows organisation, role, duration, question count and monitoring rules; Start is disabled until consent is ticked; consent is recorded.
+ | Must
+ | TST-03
+ | The server controls the timer; the test auto-submits at zero.
+ | Must
+ | TST-04
+ | One question per screen, shuffled questions and options per attempt, Previous, Mark for review, question palette, submit confirmation showing unanswered count.
+ | Must
+ | TST-05
+ | Every answer change is saved within 300 ms; after a crash or refresh the candidate resumes at the last question with time still running; offline answers queue and retry.
+ | Must
+ | TST-06
+ | One attempt per invitation; the test cannot be reopened after submission.
+ | Must
+ | TST-07
+ | In-browser code editor with Run (sample cases) and Submit (hidden cases).
+ | P2
+ | 7.8 ACH: Anti-cheating
+ID
+ | Requirement
+ | Priority
+ | ACH-01
+ | Fullscreen required; leaving it covers the test with an overlay until the candidate returns, and is recorded.
+ | Must
+ | ACH-02
+ | Tab switch and window focus loss are recorded with question number; at the organisation's limit the test auto-submits, and the server enforces this even if the browser is tampered with.
+ | Must
+ | ACH-03
+ | Copy, cut, paste, right-click, print, save and view-source shortcuts are blocked and recorded; text selection is disabled on questions.
+ | Must
+ | ACH-04
+ | Only one device or browser session per attempt; a second one takes over and the first stops with a message; recorded.
+ | Must
+ | ACH-05
+ | Timing flags: answers under 3 seconds on medium or hard questions; IP change during the attempt.
+ | Must
+ | ACH-06
+ | Integrity score and label computed from events (see 8.3), with a full event timeline for HR.
+ | Must
+ | ACH-07
+ | Answer-pattern similarity between candidates on the same paper flagged for HR.
+ | Should
+ | ACH-08
+ | Webcam snapshots and screen-share check (opt-in per organisation), editor paste and code similarity for coding questions.
+ | P2
+ | 7.9 RES: Results and HR reports
+ID
+ | Requirement
+ | Priority
+ | RES-01
+ | Result page: overall percentage, band, pass or fail, section and skill scores, time used, integrity score and timeline, question-by-question review with answer and time.
+ | Must
+ | RES-02
+ | HR adds a recommendation and generates a branded PDF within 5 seconds; re-download returns the same file.
+ | Must
+ | RES-03
+ | Results list with filters (JD, status, band, integrity, date) and CSV export, respecting visibility rules.
+ | Must
+ | RES-04
+ | Low integrity shows a suggestion to re-issue.
+ | Should
+ | RES-05
+ | Side-by-side comparison of candidates on the same JD.
+ | P2
+ | 7.10 SHR: Candidate report and sharing
+ID
+ | Requirement
+ | Priority
+ | SHR-01
+ | If allowed, the candidate sees band or score and band, skills with bands, date and a verification ID; never questions, answers, integrity details or HR comments.
+ | Must
+ | SHR-02
+ | Candidate creates a public link that works without sign-in, shares it to LinkedIn with a proper preview card, and can revoke it.
+ | Must
+ | SHR-03
+ | The public page is read-only, rate-limited, hidden from search engines, and shows a notice when revoked.
+ | Must
+ | SHR-04
+ | Candidate can delete their account; personal data is removed across organisations within 7 days and share links stop working.
+ | Must
+ | 7.11 LLM: AI provider
+ID
+ | Requirement
+ | Priority
+ | LLM-01
+ | Default provider is PraAmit's Azure OpenAI: a small model for extraction and matching, a larger model for question generation, an embedding model for similarity.
+ | Must
+ | LLM-02
+ | Org Admin can switch to their own provider (Azure OpenAI, OpenAI-compatible, Anthropic, Gemini, self-hosted Ollama), test the connection and save; the key is encrypted and never shown again.
+ | Must
+ | LLM-03
+ | Optional fallback to the platform default if the organisation's provider fails.
+ | Must
+ | LLM-04
+ | Every AI call is logged per organisation with model, tokens, time and outcome.
+ | Must
+ | 7.12 DAT: Audit and data handling
+ID
+ | Requirement
+ | Priority
+ | DAT-01
+ | Every staff action that changes data, every sign-in and failure, and every PraAmit support access is audited.
+ | Must
+ | DAT-02
+ | Nightly retention job anonymises candidates past the organisation's retention period and deletes resume files; scores are kept anonymised.
+ | Must
+ | DAT-03
+ | Each organisation's data is held in its own database and storage bucket and can be exported or deleted on contract end.
+ | Must
+ | 7.13 COD: Coding assessment
+Candidates write and run code in the browser; code is executed only by a self-hosted Judge0 on a separate server, never in the Pramanix API or worker. Coding questions sit in the same assessment as MCQs and are scored by points.
+ID
+ | Requirement
+ | Priority
+ | COD-01
+ | A coding question has a title, problem statement, input and output format, constraints, examples, time limit (ms), memory limit (MB), points, allowed languages and starter code per language.
+ | P2
+ | COD-02
+ | Languages in the first version: C#, Java, Python, JavaScript. Language-to-Judge0 mapping is configuration, so a language can be added without code changes.
+ | P2
+ | COD-03
+ | Each question has visible test cases (shown to the candidate, used by Run) and hidden test cases (never shown, used by Submit), each with a weight. Minimum 2 visible and 5 hidden.
+ | P2
+ | COD-04
+ | AI generates the problem, a reference solution and the test cases together from skill, difficulty and JD context (if any).
+ | P2
+ | COD-05
+ | Before a generated question reaches recruiter review, the worker runs the reference solution against all its test cases in Judge0. Only questions where every case passes within the limits go to review; failures are regenerated up to 3 times, then shown as "Needs manual fix".
+ | P2
+ | COD-06
+ | Recruiter review shows statement, starter code, limits, reference solution and all test cases; the recruiter can edit any of them. Any change to tests, limits or the reference solution triggers re-verification before Approve is allowed.
+ | P2
+ | COD-07
+ | The test screen shows a Monaco editor with syntax highlighting, a language picker limited to the question's languages, and the starter code. The candidate's current code is kept as a draft so a refresh or crash restores it.
+ | P2
+ | COD-08
+ | Run executes the visible test cases only and shows per-case pass or fail, the candidate's output, and compile or runtime errors. Up to 10 Runs per question. Runs are not stored in the database.
+ | P2
+ | COD-09
+ | Submit executes the hidden test cases. The candidate sees that the submission was graded and how many hidden cases passed, never the hidden inputs. Up to 5 Submits per question; the last Submit counts. At the deadline, the latest code of each unsubmitted coding question is submitted automatically.
+ | P2
+ | COD-10
+ | Run and Submit are asynchronous: the API queues the job and returns an id, a background worker calls Judge0, and the UI receives the result over SignalR with polling as fallback. Typical result within 15 seconds.
+ | P2
+ | COD-11
+ | Judge0 runs on its own server with no outbound internet from sandboxes. Its URL and auth token are configuration values per installation.
+ | P2
+ | COD-12
+ | Score = question points × (sum of weights of passed hidden cases ÷ total hidden weight). A compile error scores 0.
+ | P2
+ | COD-13
+ | The client database stores, per coding question per attempt: the final submitted code, language, per-hidden-case pass or fail with status, time and memory, and the score.
+ | P2
+ | COD-14
+ | The recruiter's result page and PDF show the submitted code with syntax highlighting, language, per-case results (hidden inputs visible to the recruiter), time, memory and score.
+ | P2
+ | COD-15
+ | If Judge0 is unavailable, jobs retry with backoff; ungraded submissions are marked Pending, HR is notified if grading still fails, and HR can trigger a regrade.
+ | P2
+ | 7.14 PRC: Proctoring
+Four layers of integrity controls for both MCQ and coding tests. Each layer can be switched on or off per assessment by the recruiter, starting from the organisation's defaults. Heavy work (face detection, audio level) runs in the candidate's browser; the server only stores events and image files. Integrity informs the recruiter and never rejects a candidate automatically.
+ID
+ | Requirement
+ | Priority
+ | PRC-01
+ | Proctoring profile per assessment: Layer 1 browser lock, Layer 2 webcam, Layer 3 screen share, Layer 4 test design, each on or off, plus their settings. Organisation defaults pre-fill the profile; the profile is frozen when the assessment is sent.
+ | P2
+ | PRC-02
+ | Layer 1. Fullscreen is forced; exiting shows a blocking warning until the candidate returns, and is logged.
+ | P2
+ | PRC-03
+ | Layer 1. Tab switches and window blur are logged with question number; after the assessment's configured count the test auto-submits (server enforced).
+ | P2
+ | PRC-04
+ | Layer 1. Copy, paste and right-click are blocked; every paste attempt is logged with its length and the question. In the code editor, paste is blocked and large single insertions are flagged.
+ | P2
+ | PRC-05
+ | Layer 1. A second monitor is detected where the browser supports it (Window Management API); otherwise the report states "not detectable on this browser".
+ | P2
+ | PRC-06
+ | Layer 1. Only one active session per attempt; every session is logged with IP address, user agent and a device fingerprint; a second session takes over and the first stops.
+ | P2
+ | PRC-07
+ | Layer 4. Questions and options are shuffled per candidate.
+ | P2
+ | PRC-08
+ | Layer 4. Optional per-question timer: each question (or coding question) has its own time limit; when it ends the answer is saved and the next question opens.
+ | P2
+ | PRC-09
+ | Layer 4. Optional no going back: answered or timed-out questions cannot be reopened; Previous and the palette jump are hidden.
+ | P2
+ | PRC-10
+ | Layer 4. Overall and per-question timers are enforced on the server; answers or code submitted after a deadline are rejected.
+ | P2
+ | PRC-11
+ | Layer 2. Before start, the candidate grants camera permission and a photo is captured and stored as the reference image.
+ | P2
+ | PRC-12
+ | Layer 2. A webcam snapshot is taken every 30 to 60 seconds (configurable), uploaded as a JPEG file to the organisation's storage; only the file path is stored in the database.
+ | P2
+ | PRC-13
+ | Layer 2. In-browser face detection (MediaPipe Face Detection, or face-api.js) flags no face, multiple faces and looking away, each with a snapshot.
+ | P2
+ | PRC-14
+ | Layer 2. A microphone level check flags sustained speech-level sound; no audio is recorded or uploaded.
+ | P2
+ | PRC-15
+ | Layer 2. If the camera stops or is covered, the test is paused with an overlay until the camera is back; logged.
+ | P2
+ | PRC-16
+ | Layer 3. The candidate must share the entire screen (not a window or tab) before starting; the browser's reported display surface is checked.
+ | P2
+ | PRC-17
+ | Layer 3. If screen sharing stops, answering is blocked by an overlay until sharing resumes; the timer keeps running; logged.
+ | P2
+ | PRC-18
+ | Reporting. Every proctoring event is stored with time, type, severity, question, details and snapshot path (if any).
+ | P2
+ | PRC-19
+ | Reporting. The recruiter's report shows the integrity score and label and a flag timeline with snapshots, the reference photo and session list (IP, device).
+ | P2
+ | PRC-20
+ | Reporting. No auto-reject: integrity never changes the score, pass or fail, or application status. The recruiter decides. Auto-submit rules only end the attempt.
+ | P2
+ | PRC-21
+ | Privacy. A consent screen lists exactly what will be captured (camera, microphone level, screen, events), why, who sees it and for how long, before any capture starts. Declining means the proctored test cannot start; HR sees "consent declined".
+ | P2
+ | PRC-22
+ | Privacy. Proctoring media retention is configurable per organisation (default 30 days, 7 to 180), separate from candidate data retention; a nightly job deletes expired files and their paths. Aligned with India's DPDP Act: stated purpose, consent record, data minimisation, deletion on expiry or on candidate account deletion.
+ | P2
+ | PRC-23
+ | Privacy. Snapshots are viewable only by staff allowed to see the result, through short-lived signed URLs; every view is audited.
+ | P2
+ | PRC-24
+ | Capacity. Snapshot files are small (target 640×480 JPEG under 50 KB); the server never runs face detection or audio analysis. Proctoring media may be stored on external object storage to protect the VPS disk.
+ | P2
+ | 8. Business rules
+8.1 Match score (CAN-04)
+Computed in code from the parsed resume and the JD; the AI never outputs the number. Skills from both sides are first mapped to one skill master with aliases (".NET Core", "dotnet" and "ASP.NET" count as one).
+Part
+ | Points
+ | Rule
+ | Core skill coverage
+ | 50
+ | Weighted share of the JD's core skills found on the resume
+ | Nice-to-have coverage
+ | 15
+ | Share of the JD's nice-to-have skills found
+ | Experience fit
+ | 15
+ | Full inside the JD range; falls linearly to 0 at 3 years outside
+ | Skill depth
+ | 10
+ | Resume years per matched core skill against expected years (Junior 1, Mid 3, Senior 5)
+ | Semantic similarity
+ | 10
+ | Similarity of the whole resume to the whole JD text
+ | 8.2 Difficulty profiles and bank mix (AIG-02, AIG-03)
+Profile
+ | Experience
+ | Easy / Medium / Hard
+ | Junior
+ | Up to 2 years
+ | 60 / 30 / 10
+ | Mid
+ | 2 to 6 years
+ | 30 / 50 / 20
+ | Senior
+ | Over 6 years
+ | 10 / 50 / 40
+ | The profile is suggested from experience and can be overridden. The bank share (default 50%) is drawn from approved questions of the same skill, type and difficulty, preferring questions answered correctly by 30% to 85% of candidates; the rest is AI-generated.
+8.3 Scoring, bands and pass (RES-01)
+Each question in a paper has points (MCQ default 1; coding typically 5 to 20 in Phase 2).
+Choice question: full points if the selected options exactly equal the correct options, else 0; with negative marking on, a wrong answer loses 25% of its points. Skipped earns 0.
+Coding question (Phase 2): points × passed weight ÷ total weight of hidden test cases, from the last Submit.
+Overall % = earned points ÷ total points × 100. Section and skill scores use the same formula within the section or skill.
+Pass when overall % ≥ pass threshold.
+Bands: Strong 80 and above, Good 65 to 79, Average 50 to 64, Weak below 50.
+8.4 Integrity (ACH-06)
+Starts at 100 and drops per event (defaults, editable by Org Admin): focus loss or tab switch 8, fullscreen exit 8, blocked copy, paste or shortcut 3, fast answer 5, IP change 15, second device 25. Floor 0. High 80 and above, Medium 55 to 79, Low below 55. Integrity is a signal for HR, not proof of cheating, and is never shown to the candidate.
+8.5 Auto-submit
+The attempt submits automatically when the timer reaches zero, when focus events reach the organisation's limit, or when HR's re-issue supersedes it. The reason is stored and shown to HR and the candidate.
+8.6 Status lifecycles
+Object
+ | Flow
+ | JD
+ | Draft → Open → Closed
+ | Application
+ | Added → Scanned → Assessment sent → In progress → Submitted → Shortlisted or Rejected
+ | Assessment
+ | Draft → Generating → Review → Approved
+ | Invitation
+ | Pending → In progress → Submitted; Pending → Expired; any → Superseded on re-issue
+ | Question
+ | Approved → Retired
+ | 8.7 Limits and validations
+Item
+ | Rule
+ | Resume and JD files
+ | PDF, DOCX (JD also TXT), up to 5 MB, text-based only
+ | Logo
+ | PNG or SVG, up to 1 MB
+ | Questions per paper
+ | 5 to 60
+ | Duration
+ | 10 to 180 minutes
+ | Pass threshold
+ | 30% to 90%
+ | Link validity
+ | 24 hours to 14 days
+ | Bulk upload
+ | Up to 50 files or one zip
+ | Same bank question to the same candidate
+ | Not within 90 days
+ | 8.8 Coding execution (COD)
+Rule
+ | Value
+ | Where code runs
+ | Only in Judge0 on a separate server; the API and worker never compile or execute candidate code
+ | Run
+ | Visible cases only; up to 10 per question; result kept in cache for 10 minutes, not in the database
+ | Submit
+ | Hidden cases only; up to 5 per question; last Submit counts; auto-submit of latest draft at the deadline
+ | Output comparison
+ | Exact match after trimming trailing whitespace on each line and normalising line endings
+ | Per-case status
+ | Accepted, Wrong answer, Time limit exceeded, Memory limit exceeded, Runtime error, Compile error (Judge0 statuses mapped to these six)
+ | Limits
+ | Time 1,000 to 10,000 ms per case; memory 64 to 512 MB; source up to 64 KB; output read up to 64 KB
+ | Scoring
+ | points × passed hidden weight ÷ total hidden weight; compile error = 0
+ | Reference check
+ | Reference solution must pass every visible and hidden case within the limits before review; re-checked after any edit
+ | Draft code
+ | Latest editor content kept per attempt and question in cache until the deadline, for crash recovery
+ | 8.9 Proctoring events and integrity (PRC)
+The integrity score in 8.4 is extended with the new event types below. Weights are organisation defaults and editable; only layers switched on for the assessment can raise events.
+Event
+ | Layer
+ | Trigger
+ | Severity
+ | Default weight
+ | fullscreen_exit
+ | 1
+ | Left fullscreen
+ | Medium
+ | 8
+ | tab_switch, window_blur
+ | 1
+ | Page hidden or focus lost
+ | Medium
+ | 8
+ | paste_attempt, copy_attempt, right_click
+ | 1
+ | Blocked action
+ | Low
+ | 3
+ | large_insert
+ | 1
+ | Over 200 characters inserted at once in the editor
+ | Medium
+ | 5
+ | second_monitor
+ | 1
+ | Extended display detected at start or during test
+ | High
+ | 15
+ | session_replaced, ip_change
+ | 1
+ | Second device or IP change
+ | High
+ | 25 / 15
+ | fast_answer
+ | 4
+ | Medium or hard MCQ answered in under 3 seconds
+ | Low
+ | 5
+ | no_face
+ | 2
+ | No face for more than 5 seconds
+ | High
+ | 10
+ | multiple_faces
+ | 2
+ | More than one face in a frame
+ | High
+ | 20
+ | looking_away
+ | 2
+ | Head turned away for more than 5 seconds
+ | Medium
+ | 5
+ | voice_detected
+ | 2
+ | Speech-level sound for more than 3 seconds
+ | Medium
+ | 5
+ | camera_stopped
+ | 2
+ | Camera track ended or covered
+ | High
+ | 15
+ | screen_share_stopped
+ | 3
+ | Screen share track ended
+ | High
+ | 15
+ | snapshot
+ | 2
+ | Periodic photo
+ | Info
+ | 0
+ | Rules: repeated events of the same type within 30 seconds count once for the score but are all kept in the timeline. Integrity labels stay High 80+, Medium 55 to 79, Low below 55. No event changes the score, pass or fail, or status (PRC-20).
+9. Screens and notifications
+9.1 Screens
+ID
+ | Screen
+ | Role
+ | Requirements
+ | S04
+ | Sign in, change password, forgot password
+ | Org Admin, HR
+ | ACC-03 to ACC-06
+ | S10
+ | Organisation settings
+ | Org Admin
+ | ORG-01 to ORG-06
+ | S12
+ | AI provider
+ | Org Admin
+ | LLM-02, LLM-03
+ | S13
+ | Usage
+ | Org Admin
+ | ORG-07
+ | S14
+ | Question bank
+ | Org Admin
+ | AIG-07
+ | S20
+ | JD list
+ | HR
+ | JD-04
+ | S21
+ | JD editor
+ | HR
+ | JD-01 to JD-03
+ | S30
+ | Candidate list (per JD, and all people)
+ | HR
+ | CAN-05, CAN-07
+ | S31
+ | Add candidate and bulk upload
+ | HR
+ | CAN-01, CAN-06
+ | S32
+ | Candidate profile: resume, skills, applications, assessments
+ | HR
+ | CAN-02 to CAN-04
+ | S40
+ | Assessment setup (JD-based or skill-based)
+ | HR
+ | AIG-01, AIG-02
+ | S41
+ | Generating
+ | HR
+ | AIG-03, AIG-10
+ | S42
+ | Review
+ | HR
+ | AIG-04 to AIG-06
+ | S43
+ | Send
+ | HR
+ | INV-01
+ | S60
+ | Result
+ | HR
+ | RES-01, RES-02, INV-03
+ | S61
+ | HR report PDF
+ | HR
+ | RES-02
+ | S62
+ | Results list and export
+ | HR
+ | RES-03
+ | S50
+ | Candidate sign in (OTP) and home
+ | Candidate
+ | ACC-07, TST-01
+ | S51
+ | Assessment landing and consent
+ | Candidate
+ | TST-02
+ | S52
+ | Test
+ | Candidate
+ | TST-03 to TST-06, ACH-01 to ACH-05
+ | S53
+ | Submitted
+ | Candidate
+ | TST-06
+ | S54
+ | Candidate report and share
+ | Candidate
+ | SHR-01, SHR-02
+ | S55
+ | Public verify page
+ | Anyone
+ | SHR-03
+ | The clickable HTML prototype and the screen flow design are the visual reference for these screens.
+Screens added for coding and proctoring (v3.1)
+ID
+ | Screen
+ | Role
+ | Requirements
+ | S15
+ | Proctoring defaults and media retention
+ | Org Admin
+ | PRC-01, PRC-22
+ | S44
+ | Coding question review: statement, starter code, reference solution, test cases, verification status
+ | HR
+ | COD-05, COD-06
+ | S45
+ | Proctoring profile on assessment setup (layer toggles and settings)
+ | HR
+ | PRC-01
+ | S56
+ | Proctoring consent and system check: camera photo, microphone, screen share, second-monitor check
+ | Candidate
+ | PRC-11, PRC-16, PRC-21
+ | S57
+ | Coding question in test: Monaco editor, language picker, Run and Submit, results panel
+ | Candidate
+ | COD-07 to COD-10
+ | S63
+ | Coding results in HR result: submitted code, per-case results
+ | HR
+ | COD-14
+ | S64
+ | Integrity timeline with snapshots, reference photo, sessions
+ | HR
+ | PRC-19, PRC-23
+ | 9.2 Notifications (email)
+Event
+ | To
+ | Content
+ | Staff account created
+ | Staff user
+ | Sign-in URL; temporary password shared separately by PraAmit
+ | Forgot password
+ | Staff user
+ | One-time link, 30 minutes
+ | OTP requested
+ | Candidate
+ | 6-digit code, 10 minutes
+ | Assessment sent
+ | Candidate
+ | Organisation, role, duration, deadline, link
+ | Reminder
+ | Candidate
+ | 24 hours before expiry if not started
+ | Link re-issued
+ | Candidate
+ | New link
+ | Assessment submitted
+ | HR owner
+ | Candidate, score, band, integrity label, link to result
+ | Share links disabled by organisation
+ | Candidate
+ | Reports no longer shareable
+ | Account deletion confirmed
+ | Candidate
+ | Confirmation
+ | Notifications added (v3.1)
+Event
+ | To
+ | Content
+ | Coding grading failed after retries
+ | HR owner
+ | Candidate, question, regrade link
+ | Proctoring consent declined
+ | HR owner
+ | Candidate could not start the proctored test
+ | Proctoring media deleted at retention
+ | Org Admin (weekly digest)
+ | Count of attempts whose media was removed
+ | 10. Non-functional requirements
+Area
+ | Requirement
+ | Platform
+ | .NET 8 API and worker, React 18 apps, PostgreSQL 16 with pgvector, Redis, MinIO, Docker Compose on an IONOS VPS (4 vCore, 8 GB). Azure OpenAI over API
+ | Tenant isolation
+ | One database and one storage bucket per organisation; tenant taken only from the subdomain and token; automated cross-tenant tests block every release
+ | Security
+ | HTTPS only with HSTS; salted password hashing; hashed tokens and OTPs; encrypted AI keys and database passwords; rate limits on sign-in and OTP; OWASP review before go-live
+ | Privacy
+ | Consent before every test; retention and anonymisation per organisation; candidate self-deletion; public pages carry only report fields; personal data masked in logs
+ | Performance
+ | 150 to 200 candidates testing at once; answer save under 300 ms (95th percentile); 20-question generation under 60 seconds; PDF under 5 seconds
+ | Availability
+ | 99.5% monthly target; nightly encrypted off-server backups of every database; per-organisation restore proven before go-live
+ | Accessibility
+ | Candidate screens meet WCAG 2.1 AA basics: keyboard use, contrast, focus, labels
+ | Browsers
+ | Latest two versions of Chrome, Edge, Firefox and Safari on desktop; mobile shows a recommend-desktop notice
+ | Observability
+ | Health checks, uptime alerts, structured logs with organisation id, alerts on errors, failed jobs and AI failure rate
+ | Cost
+ | About INR 2,100 per month for the VPS after the intro period plus about INR 3 of AI per candidate
+ | 11. Assumptions, dependencies, risks and open questions
+Assumptions. One or a few client organisations in Phase 1, operated by PraAmit through CLI; candidates take tests on desktop browsers; English UI; two developers plus part-time frontend help.
+Dependencies. IONOS VPS with root access; domain with wildcard DNS and SSL; Azure subscription for Azure OpenAI; SMTP provider for email; client's logo and brand colour.
+Risk
+ | Impact
+ | Mitigation
+ | AI drafts a wrong or ambiguous question
+ | Client distrusts scores
+ | Validation, mandatory HR review, bank analytics to retire weak questions, golden-set checks
+ | Cross-tenant data exposure
+ | Loss of trust
+ | Database per organisation, tenant from subdomain and token only, automated isolation tests
+ | Browser-only anti-cheating is bypassed
+ | Over-trust in integrity
+ | Positioned as a signal; server-side limits; webcam and screen checks in Phase 2
+ | Single VPS outage
+ | Tests interrupted
+ | Autosave and resume, nightly backups, snapshot restore, upgrade path to a larger plan
+ | Data hosted outside India (IONOS UK or Germany)
+ | Some clients may object
+ | State it in terms; offer an India-hosted install for clients who require it
+ | Manual onboarding by CLI does not scale
+ | Operator time
+ | Acceptable for Phase 1; platform console and self-signup when client count grows
+ | Open questions.
+☐ Should the public report show the organisation's name or only "a hiring organisation"?
+☐ Default candidate report mode for new organisations: band only or score and band?
+☐ Retention for candidate accounts that never take a test (proposed 90 days)?
+☐ Which domain is registered for Pramanix (.com, .in or .ai)?
+☐ Is an India-hosted option needed for the first client?
+12. Traceability
+Requirement modules map to backlog stories and sprints as follows; story details and acceptance criteria are in the User Stories document and the backlog sheet.
+Module
+ | Stories
+ | Sprint
+ | ACC Accounts and access
+ | BE-4 (CLI accounts, login, tokens, permissions, OTP guard), CA-1
+ | S1, S5
+ | ORG Organisation settings
+ | OA-4, OA-5, OA-7, OA-8, OA-9
+ | S3, S7, S8
+ | LLM AI provider
+ | OA-6, AI-1, AI-2, AI-3, PO-3
+ | S0 to S3
+ | JD Job descriptions
+ | HR-1, AI-4
+ | S3
+ | CAN Candidates and match score
+ | HR-2, HR-3, HR-4, HR-14, AI-5, AI-7, AI-10, AI-11
+ | S3, S4, S7
+ | AIG Assessment generation and review
+ | HR-5, HR-6, HR-7, HR-15, AI-6, AI-8
+ | S4, S5
+ | INV Invitations
+ | HR-8, HR-9, HR-10
+ | S5, S7
+ | TST Taking the test
+ | CA-2, CA-3, CA-4, BE-8, UI-9
+ | S5, S6
+ | ACH Anti-cheating
+ | CA-5, BE-8, UI-9
+ | S6
+ | RES Results and reports
+ | HR-11, HR-12, HR-13
+ | S7
+ | SHR Sharing
+ | CA-6, CA-7, CA-8, UI-11
+ | S7, S8
+ | DAT Audit and data
+ | BE-10, OA-8, INF-6, DB-9
+ | S2, S8
+ | Foundation
+ | INF-1 to INF-9, DB-1 to DB-8, BE-1 to BE-11, UI-1 to UI-7, QA-1 to QA-6
+ | S0 to S8
+ | Stories PO-1, PO-2, PO-4, PO-5 and OA-1 to OA-3 (platform console, self-signup, invite screens) are deferred to Later per section 3.
+Traceability for coding and proctoring (v3.1)
+Module
+ | Stories
+ | Sprint
+ | COD Coding assessment
+ | INF-10, DB-10, BE-12, AI-12, UI-12, CA-9, CA-10, HR-16, HR-17, HR-18, HR-19, QA-7
+ | S9, S10
+ | PRC Layer 1 browser lock
+ | UI-13, BE-13, HR-20, OA-10
+ | S11
+ | PRC Layer 4 test design
+ | BE-14, CA-12
+ | S11
+ | PRC Layer 2 webcam
+ | UI-14, BE-15, CA-11, HR-21
+ | S12
+ | PRC Layer 3 screen and privacy
+ | UI-15, BE-16, CA-13, QA-8
+ | S13
+ | 13. User stories: coding assessment and proctoring
+Same format as the backlog and the User Stories document. Points are Fibonacci; sprints follow the build order in section 3.
+13.1 Coding assessment
+ID
+ | Story
+ | Acceptance criteria
+ | Pts
+ | Sprint
+ | CA-9
+ | As a candidate, I want to write and run code in the browser, so that I can check my solution before submitting.
+ | Monaco editor with syntax highlighting; language picker limited to the question's languages; starter code loaded per language; Run executes visible cases only and shows pass or fail, output and errors per case within about 15 s; 10 Runs per question; draft restored after refresh.
+ | 8
+ | S9
+ | CA-10
+ | As a candidate, I want to submit my code and know it was graded, so that I can move on with confidence.
+ | Submit runs hidden cases; I see "graded, x of y hidden cases passed" but never hidden inputs; up to 5 Submits, last counts; at the deadline my latest code is submitted automatically.
+ | 5
+ | S9
+ | HR-16
+ | As HR, I want AI to generate a coding problem with a verified reference solution and test cases, so that I only review questions that are known to work.
+ | Problem, starter code for C#, Java, Python, JavaScript, reference solution and at least 2 visible and 5 hidden cases generated together; reference passes all cases in Judge0 before the question appears in review; failures regenerate up to 3 times, then "Needs manual fix".
+ | 8
+ | S10
+ | HR-17
+ | As HR, I want to review and edit a coding question, so that it fits the role.
+ | I can edit statement, starter code, limits, weights, test cases and reference solution; any change to tests, limits or reference re-runs verification; Approve is disabled until verification passes.
+ | 5
+ | S10
+ | HR-18
+ | As HR, I want MCQ and coding questions in one assessment, so that one test covers concepts and hands-on skill.
+ | Paper has an MCQ section and a coding section; points per question editable; overall and section scores are points-weighted.
+ | 3
+ | S10
+ | HR-19
+ | As HR, I want to see the candidate's submitted code and test results, so that I can judge the solution quality myself.
+ | Result shows code with highlighting, language, per hidden case pass or fail with status, time and memory, and score; included in the PDF; Runs are not shown.
+ | 3
+ | S10
+ | 13.2 Proctoring
+ID
+ | Story
+ | Acceptance criteria
+ | Pts
+ | Sprint
+ | OA-10
+ | As an Org Admin, I want proctoring defaults and a media retention period, so that every assessment starts with our policy.
+ | Defaults per layer and settings; media retention 7 to 180 days (default 30); retention change applies to existing media at the next nightly run.
+ | 2
+ | S11
+ | HR-20
+ | As HR, I want to switch proctoring layers on or off per assessment, so that strictness fits the role.
+ | Layer 1 to 4 toggles and settings (focus limit, snapshot interval, per-question timer, no going back) pre-filled from org defaults; frozen when sent; shown to the candidate on the landing page.
+ | 3
+ | S11
+ | CA-12
+ | As a candidate, I want a clear per-question timer, so that I know how long I have for each question.
+ | Timer per question when enabled; at zero the answer is saved and the next question opens; with no going back, previous questions cannot be reopened; the server rejects late answers.
+ | 3
+ | S11
+ | CA-11
+ | As a candidate, I want to understand and accept what is monitored before it starts, so that I can decide to take the test.
+ | Consent screen lists camera, microphone level, screen and events, purpose, viewers and retention; nothing is captured before consent; system check captures my photo, tests mic and screen share and checks for a second monitor; declining stops the start and informs HR.
+ | 5
+ | S12
+ | HR-21
+ | As HR, I want an integrity timeline with snapshots, so that I can decide fairly without automatic rejection.
+ | Integrity score and label; timeline of events with time, question, severity and snapshot thumbnails; reference photo; sessions with IP and device; no effect on score or status; snapshot views audited.
+ | 5
+ | S12
+ | CA-13
+ | As a candidate, I want the test to pause clearly if my camera or screen share stops, so that I can fix it without losing my work.
+ | Overlay explains what stopped and how to resume; answering blocked until it resumes; timer keeps running; event logged once per stop.
+ | 3
+ | S13
+ | 14. Data model additions
+All new tables are in the client DB (one per organisation), follow the existing conventions (snake_case, uuid keys, timestamptz in UTC) and are detailed column by column in the Database Design document v1.2. Suggested names map as: CodingProblem → coding_problems, ProblemTestCase → problem_test_cases, ProblemStarterCode → problem_starter_codes, CodingSubmission → coding_submissions, SubmissionTestResult → submission_test_results, ProctoringEvent → proctoring_events.
+14.1 Coding assessment tables
+Table
+ | Key columns
+ | Notes
+ | coding_problems
+ | question_id (PK, FK questions), input_format, output_format, constraints, examples (jsonb), time_limit_ms, memory_mb, allowed_languages (jsonb), reference_language, reference_solution_enc, verification_status (pending, passed, failed, needs_fix), verified_at, verification_detail (jsonb)
+ | One row per questions row of type coding; statement lives in questions.text
+ | problem_starter_codes
+ | id, question_id (FK), language (csharp, java, python, javascript), code
+ | Unique (question_id, language)
+ | problem_test_cases
+ | id, question_id (FK), visibility (visible, hidden), input, expected_output, weight, sequence, explanation
+ | Visible cases shown to candidates; hidden never leave the server except to Judge0
+ | coding_submissions
+ | id, attempt_id (FK), question_id (FK), language, source_code, status (queued, running, graded, error, pending_regrade), submit_count, passed_weight, total_weight, points_earned, compile_output (truncated), judge0_batch_id, submitted_at, graded_at
+ | Unique (attempt_id, question_id): holds the final Submit only; Runs are never stored
+ | submission_test_results
+ | submission_id (FK), test_case_id (FK), passed, status (accepted, wrong_answer, time_limit, memory_limit, runtime_error, compile_error), time_ms, memory_kb
+ | PK (submission_id, test_case_id)
+ | Judge0 URL, auth token and the language map are installation configuration (server environment and platform_settings in the platform DB), not tenant data.
+14.2 Proctoring tables and columns
+Table or change
+ | Key columns
+ | Notes
+ | assessment_proctoring (new)
+ | assessment_id (PK, FK), layer1_enabled, max_focus_events, block_copy_paste, detect_second_monitor, layer2_enabled, snapshot_interval_sec (30 to 60), face_detection, mic_check, layer3_enabled, layer4_enabled, shuffle, per_question_timer, no_back_navigation
+ | Frozen copy of the profile at send time
+ | assessment_questions (change)
+ | + time_limit_sec
+ | Per-question timer when Layer 4 is on
+ | attempt_questions (new)
+ | attempt_id, question_id, sequence, served_at, deadline_at, answered_at, locked
+ | Server enforcement of per-question timers and no going back; PK (attempt_id, question_id)
+ | attempt_sessions (new)
+ | id, attempt_id (FK), session_id, ip, user_agent, device_fingerprint, screen_count, started_at, ended_at, end_reason
+ | Every device or browser session; one active at a time
+ | attempts (change)
+ | + reference_photo_path, + proctoring_status (none, active, paused), + paused_reason
+ | Reference photo from the system check
+ | proctoring_events (new, replaces integrity_events)
+ | id (bigserial), attempt_id (FK), layer (1 to 4), type, severity (info, low, medium, high), question_seq, detail (jsonb), snapshot_path, client_ts, server_ts, counted
+ | Every event and every periodic snapshot; counted marks events used in the score
+ | consents (change)
+ | + scopes (jsonb: camera, microphone, screen, events), + retention_days_shown, + declined_at
+ | Proof of informed consent per attempt
+ | org_settings (change)
+ | + proctoring_defaults (jsonb), + proctoring_retention_days (default 30), + integrity_weights extended with new event types
+ | Organisation policy
+ | results (change)
+ | + integrity_flags (jsonb: count per event type)
+ | Summary for the report header
+ | Snapshot files are stored as proctoring/<attempt_id>/<timestamp>.jpg in the organisation's bucket (or external object storage); only the path is in the database.
+15. API endpoints: coding assessment and proctoring
+Same conventions as the rest of the API: /api/v1, JSON, ProblemDetails errors, 202 Accepted with a job id for long work. Candidate test endpoints require the attempt token; staff endpoints require the Staff policy.
+Area
+ | Method and path
+ | Purpose
+ | Coding authoring
+ | POST /assessments/{id}/coding-questions/generate
+ | Queue AI generation of problem, reference and tests (returns job id)
+ | Coding authoring
+ | GET /coding-questions/{qid}
+ | Problem, starter codes, reference, test cases, verification status
+ | Coding authoring
+ | PATCH /coding-questions/{qid}
+ | Edit statement, limits, starter code, reference
+ | Coding authoring
+ | PUT /coding-questions/{qid}/test-cases
+ | Replace the test case set
+ | Coding authoring
+ | POST /coding-questions/{qid}/verify
+ | Re-run the reference solution in Judge0 (returns job id)
+ | Coding test
+ | GET /attempts/{id}/questions/{seq}
+ | Existing; for coding returns statement, visible cases, starter code, limits
+ | Coding test
+ | PUT /attempts/{id}/coding/{qid}/draft
+ | Save editor content to the cache (not the database)
+ | Coding test
+ | POST /attempts/{id}/coding/{qid}/run
+ | Queue a Run on visible cases; returns run id
+ | Coding test
+ | GET /attempts/{id}/coding/runs/{runId}
+ | Poll Run result (fallback when SignalR is unavailable)
+ | Coding test
+ | POST /attempts/{id}/coding/{qid}/submit
+ | Queue a Submit on hidden cases; idempotency key required
+ | Coding test
+ | GET /attempts/{id}/coding/{qid}/submission
+ | Poll Submit status and pass count
+ | Realtime
+ | /hubs/attempt (SignalR)
+ | Pushes run and submit results, timer sync and pause or resume notices to the candidate
+ | Coding results
+ | GET /results/{attemptId}/coding
+ | Submitted code and per-case results for HR
+ | Coding results
+ | POST /results/{attemptId}/coding/{qid}/regrade
+ | Re-queue grading after a Judge0 failure
+ | Proctoring setup
+ | GET/PUT /org/proctoring-defaults
+ | Org defaults and media retention
+ | Proctoring setup
+ | GET/PUT /assessments/{id}/proctoring
+ | Per-assessment profile, editable until sent
+ | Proctoring runtime
+ | POST /t/{token}/consent
+ | Record consent scopes or decline
+ | Proctoring runtime
+ | POST /attempts/{id}/reference-photo
+ | Signed upload URL for the reference photo, then confirm
+ | Proctoring runtime
+ | POST /attempts/{id}/snapshots
+ | Signed upload URL for a snapshot and register the event
+ | Proctoring runtime
+ | POST /attempts/{id}/events
+ | Existing batch endpoint, now with the new event types and optional snapshot path
+ | Proctoring runtime
+ | POST /attempts/{id}/pause, POST /attempts/{id}/resume
+ | Report camera or screen share stopped or restored
+ | Proctoring runtime
+ | POST /attempts/{id}/questions/{seq}/next
+ | Per-question timer mode: lock the current question and serve the next
+ | Proctoring results
+ | GET /results/{attemptId}/proctoring
+ | Integrity score, flags, timeline, sessions
+ | Proctoring results
+ | GET /results/{attemptId}/proctoring/snapshots/{eventId}
+ | Short-lived signed URL for one image; audited
+ | 16. Task breakdown and build order: coding assessment and proctoring
+Technical stories with their sub-tasks, in the same Epic → Story → Sub-task shape as the backlog sheet. Functional stories are in section 13.
+16.1 Build order
+Step
+ | Sprint
+ | Delivers
+ | 1. Coding assessment, basic flow
+ | S9
+ | Judge0 server, coding tables, Run and Submit pipeline, Monaco editor, scoring
+ | 2. Coding authoring
+ | S10
+ | AI generation with reference verification, review screen, mixed papers, HR code view
+ | 3. Layer 1 browser lock and Layer 4 test design
+ | S11
+ | Per-assessment profile, second-monitor check, session log, per-question timers, no going back
+ | 4. Layer 2 webcam
+ | S12
+ | Consent and system check, reference photo, snapshots, face and voice flags, integrity timeline
+ | 5. Layer 3 screen and privacy hardening
+ | S13
+ | Screen share requirement and pause, media retention job, DPDP review, security tests
+ | 16.2 Technical stories and sub-tasks
+ID
+ | Story
+ | Sub-tasks
+ | Pts
+ | Sprint
+ | INF-10
+ | Self-hosted Judge0 on a separate server
+ | Provision a separate VPS (4 vCore, 8 GB); install Judge0 with Docker Compose and its own Postgres and Redis; disable sandbox network access; auth token; firewall allowing only the app server; health check and alert; config for URL, token and language map
+ | 5
+ | S9
+ | DB-10
+ | Coding tables and proctoring columns
+ | Migrations for coding_problems, problem_starter_codes, problem_test_cases, coding_submissions, submission_test_results; later migrations for assessment_proctoring, attempt_questions, attempt_sessions, proctoring_events, consents and org_settings changes; data migration from integrity_events
+ | 3
+ | S9
+ | BE-12
+ | Code execution pipeline
+ | Judge0 client (batch submissions, polling with backoff); code-run and code-grade Hangfire queues with concurrency limits; Run result cache; Submit grading and scoring; deadline auto-submit; retry and Pending state; regrade endpoint; SignalR hub with polling fallback
+ | 8
+ | S9
+ | UI-12
+ | Monaco coding screen
+ | Lazy-loaded Monaco bundle; language picker and starter code; Run and Submit with result panel; draft autosave; run and submit counters; error display; keyboard shortcuts
+ | 8
+ | S9
+ | AI-12
+ | Coding question generation and verification
+ | Prompt and JSON schema for problem, starter codes, reference and tests; verification job in Judge0; regenerate up to 3 times; Needs manual fix state; golden set of 20 problems
+ | 8
+ | S10
+ | QA-7
+ | Sandbox and grading tests
+ | Malicious code suite (infinite loop, fork bomb, network call, file access, huge output) proves isolation and limits; grading accuracy tests per language; load test of 50 concurrent submits
+ | 3
+ | S10
+ | BE-13
+ | Proctoring profile, events and sessions
+ | assessment_proctoring CRUD and freeze on send; extended event batch endpoint; attempt_sessions logging (IP, user agent, fingerprint); server-side focus limit per profile; integrity scoring with new weights
+ | 5
+ | S11
+ | UI-13
+ | Layer 1 browser lock
+ | Fullscreen enforcement; blur and visibility tracking; copy, paste and right-click blocking with paste logging; editor large-insert detection; second-monitor check via Window Management API with fallback notice
+ | 5
+ | S11
+ | BE-14
+ | Layer 4 server-enforced question flow
+ | attempt_questions table use; per-question deadlines; next-question endpoint locking the current one; reject late answers; shuffle per candidate (existing) honoured with the profile
+ | 5
+ | S11
+ | UI-14
+ | Layer 2 webcam in the browser
+ | Consent and system check screens; camera permission and reference photo; snapshot timer and direct upload via signed URL; MediaPipe face detection for no face, multiple faces, looking away; Web Audio level meter for voice; pause overlay on camera loss
+ | 8
+ | S12
+ | BE-15
+ | Proctoring media storage and timeline
+ | Signed upload URLs to the tenant bucket or external storage; snapshot event registration; result timeline API with signed image URLs; audit of image views; PDF integrity section
+ | 5
+ | S12
+ | UI-15
+ | Layer 3 screen share
+ | getDisplayMedia with entire-screen check; track-ended handling with pause overlay and resume; event posting
+ | 3
+ | S13
+ | BE-16
+ | Proctoring retention and privacy
+ | Nightly media retention job per organisation; deletion on candidate account deletion; consent scopes storage; DPDP notice text and versioning; settings for retention
+ | 3
+ | S13
+ | QA-8
+ | Proctoring end-to-end and privacy review
+ | Playwright flows for each layer on Chrome, Edge, Firefox; false-positive review on 20 sample sessions; DPDP checklist; security review of media access
+ | 3
+ | S13
+ | Total for coding and proctoring: 72 technical points plus 53 functional points (section 13), about five sprints with two developers.
+

@@ -1,0 +1,2 @@
+{% extends "emails/base_email.html" %}
+{% block content %}<p>{% blocktranslate with name=invite.name inviter=inviter.name %}Hi {{ name }}, {{ inviter }} invited you to join the hiring team on Pramanix.{% endblocktranslate %}</p><p style="margin:24px 0"><a href="{ link }" style="background:{ brand_color|default:'#5b5bf6' };color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">{% translate "Accept invitation" %}</a></p><p style="color:#7b8199;font-size:13px">{% translate "The invitation is valid for 7 days." %}</p>{% endblock %}

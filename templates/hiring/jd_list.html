@@ -1,0 +1,33 @@
+{% extends "layouts/staff.html" %}
+{% load static %}
+{% block title %}{% translate "Job descriptions" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/hiring.css' %}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Job descriptions" %}</h1><p>{% translate "Create roles, let AI extract the skills, then screen candidates against them." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'hiring:jd_create' %}">{% icon 'plus' 16 %} {% translate "New JD" %}</a>
+</div>
+
+{% if total == 0 %}
+<div class="card">
+  <div class="empty">
+    <div class="empty-icon">{% icon 'briefcase' 28 %}</div>
+    <h3>{% translate "No job descriptions yet" %}</h3>
+    <p>{% translate "Paste or upload a JD and Pramanix extracts the core and nice-to-have skills for you." %}</p>
+    <a class="btn btn-primary" href="{% url 'hiring:jd_create' %}">{% icon 'sparkles' 16 %} {% translate "Create your first JD" %}</a>
+  </div>
+</div>
+{% else %}
+<form class="row hr-toolbar" hx-get="{% url 'hiring:jd_list' %}" hx-target="#jd-results" hx-push-url="true"
+      hx-trigger="input changed delay:300ms from:input[name=q], search from:input[name=q]" hx-indicator="#jd-spin" method="get">
+  <input type="hidden" name="status" value="{{ status }}">
+  <div class="hr-search grow">
+    <span class="hr-search-icon">{% icon 'search' 16 %}</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search by title, department, location or skill…' %}" aria-label="{% translate 'Search JDs' %}">
+    <span class="spinner htmx-indicator" id="jd-spin"></span>
+  </div>
+</form>
+<div id="jd-results">{% include "hiring/_jd_results.html" %}</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/hiring.js' %}" defer></script>{% endblock %}

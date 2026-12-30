@@ -1,0 +1,3 @@
+<div class="row small" style="gap:10px;margin-top:8px"><span class="spinner" style="color:var(--brand)"></span>
+  <span>{% translate "Running the reference solution on every test case…" %}</span></div>
+<div class="progress {% if not job.progress %}is-indeterminate{% endif %}" style="margin-top:8px"><span style="width:{{ job.progress|default:0 }}%"></span></div>

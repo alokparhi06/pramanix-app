@@ -1,0 +1,35 @@
+{# The paper (S42): toolbar with totals + approve, then MCQ and Coding sections. Swapped as #paper innerHTML. #}
+<div class="card card-tight" style="margin-bottom:16px">
+  <div class="row-between">
+    <div class="paper-summary grow" style="max-width:420px">
+      <div><div class="n">{{ total_items }}</div><div class="xs subtle">{% translate "Questions" %}</div></div>
+      <div><div class="n">{{ total_points|floatformat:"-2" }}</div><div class="xs subtle">{% translate "Points" %}</div></div>
+      <div><div class="n">{{ a.duration_min }}</div><div class="xs subtle">{% translate "Minutes" %}</div></div>
+    </div>
+    {% if not frozen %}
+    <div class="row">
+      <button class="btn" data-open-modal="bank-modal" hx-get="{% url 'assessments:bank_search' a.pk %}?mode=add" hx-target="#bank-modal-body">{% icon 'plus' 16 %} {% translate "Add from bank" %}</button>
+      <form method="post" action="{% url 'assessments:approve' a.pk %}" data-confirm="{% translate 'Approve and freeze this paper? Questions can no longer be edited.' %}">{% csrf_token %}
+        <button class="btn btn-primary" type="submit" {% if blockers %}disabled aria-disabled="true"{% endif %}><span class="spinner"></span>{% icon 'check-circle' 16 %} {% translate "Approve paper" %}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% if blockers and not frozen %}
+  <ul class="blockers" style="margin-top:12px">{% for b in blockers %}<li>{% icon 'alert-triangle' 14 %} <span>{{ b }}</span></li>{% endfor %}</ul>
+  {% endif %}
+</div>
+
+{% for s in sections %}
+  {% if s.items or s.key == "mcq" %}
+  <div class="section-head">
+    <h3>{% if s.key == "coding" %}{% icon 'code' 18 %}{% else %}{% icon 'check-circle' 18 %}{% endif %} {{ s.label }}</h3>
+    <span class="small muted">{% blocktranslate count n=s.items|length %}{{ n }} question{% plural %}{{ n }} questions{% endblocktranslate %} · {{ s.points|floatformat:"-2" }} {% translate "pts" %}</span>
+  </div>
+  <div class="stagger">
+    {% for item in s.items %}{% include "assessments/_item.html" %}{% empty %}
+    <div class="empty card"><div class="empty-icon">{% icon 'clipboard-check' 26 %}</div><p class="small">{% translate "No questions in this section yet." %}</p></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}

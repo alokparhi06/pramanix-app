@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Support overview" %}{% endblock %}
+{% block body %}
+<main class="content animate-in" id="main" style="max-width:1180px;margin:0 auto;padding:24px 16px">
+  <div class="alert alert-warning" role="status" style="margin-bottom:20px">
+    {% icon 'shield' 18 %}
+    <div class="grow">
+      <strong>{% translate "Read-only support access" %}</strong> ·
+      {% blocktranslate with email=support_session.admin_email ends=support_session.ends_at|date:"DATETIME_FORMAT" %}Opened for {{ email }}; ends {{ ends }} (UTC). Every page view is recorded in this organisation's audit log.{% endblocktranslate %}
+      <div class="small muted">{% translate "Reason" %}: {{ support_session.reason }}</div>
+    </div>
+    <a class="btn btn-sm" href="{% url 'support:exit' %}">{% icon 'log-out' 16 %} {% translate "End support session" %}</a>
+  </div>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ org.org_name|default:tenant.name }}</h1>
+      <p>{% blocktranslate with slug=tenant.slug plan=tenant.plan_code|default:"—" %}Workspace {{ slug }} · plan {{ plan }}{% endblocktranslate %} · {% badge tenant.status %}</p>
+    </div>
+    <div class="small muted">{% translate "Schema version" %}: <code>{{ tenant.schema_version|default:"—" }}</code></div>
+  </div>
+
+  <section class="grid grid-auto stagger" aria-label="{% translate 'Counts' %}">
+    {% for label, icon_name, total, breakdown in stats %}
+    <div class="card kpi">
+      <div class="kpi-label">{% icon icon_name 16 %} {{ label }}</div>
+      <div class="kpi-value">{{ total }}</div>
+      {% if breakdown %}<div class="row" style="gap:6px">{% for status, n in breakdown.items %}{% badge status %}<span class="xs muted">{{ n }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="card kpi">
+      <div class="kpi-label">{% icon 'cpu' 16 %} {% translate "AI calls this month" %}</div>
+      <div class="kpi-value">{{ llm_calls_month }}</div>
+      <div class="xs muted">{% blocktranslate count n=llm_errors_month %}{{ n }} failed{% plural %}{{ n }} failed{% endblocktranslate %}</div>
+    </div>
+  </section>
+
+  <div class="grid grid-2" style="margin-top:20px">
+    <section class="card">
+      <div class="card-head"><h3>{% translate "Organisation settings" %}</h3><span class="badge badge-neutral">{% translate "Read-only" %}</span></div>
+      <table class="table">
+        <tbody>
+          <tr><td class="muted">{% translate "Default language" %}</td><td>{{ org.default_language }}</td></tr>
+          <tr><td class="muted">{% translate "Enabled languages" %}</td><td>{{ org.enabled_languages|join:", " }}</td></tr>
+          <tr><td class="muted">{% translate "Time zone" %}</td><td>{{ org.timezone }}</td></tr>
+          <tr><td class="muted">{% translate "Default duration (minutes)" %}</td><td>{{ org.default_duration_min }}</td></tr>
+          <tr><td class="muted">{% translate "Default pass threshold" %}</td><td>{{ org.default_pass_threshold }}%</td></tr>
+          <tr><td class="muted">{% translate "Question bank mix" %}</td><td>{{ org.bank_mix_pct }}%</td></tr>
+          <tr><td class="muted">{% translate "Negative marking" %}</td><td>{% if org.negative_marking %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</td></tr>
+          <tr><td class="muted">{% translate "Link validity (hours)" %}</td><td>{{ org.default_link_validity_hours }}</td></tr>
+          <tr><td class="muted">{% translate "Max focus events" %}</td><td>{{ org.max_focus_events }}</td></tr>
+          <tr><td class="muted">{% translate "Report mode" %}</td><td>{{ org.get_report_mode_display }}</td></tr>
+          <tr><td class="muted">{% translate "HR sees all candidates" %}</td><td>{% if org.hr_sees_all_candidates %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td></tr>
+          <tr><td class="muted">{% translate "Data retention (days)" %}</td><td>{{ org.retention_days }}</td></tr>
+          <tr><td class="muted">{% translate "Proctoring media retention (days)" %}</td><td>{{ org.proctoring_retention_days }}</td></tr>
+          <tr><td class="muted">{% translate "AI provider" %}</td><td>{% if llm.mode == "custom" %}{{ llm.get_provider_display|default:"—" }}{% if llm.last_test_ok is not None %} · {% if llm.last_test_ok %}{% badge "passed" _("Test passed") %}{% else %}{% badge "failed" _("Test failed") %}{% endif %}{% endif %}{% else %}{% translate "Platform default" %}{% endif %}</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card card-flush">
+      <div class="card-head" style="padding:20px 20px 0"><h3>{% translate "Recent activity" %}</h3></div>
+      {% if audit_rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>{% translate "When" %}</th><th>{% translate "Actor" %}</th><th>{% translate "Action" %}</th><th>{% translate "Entity" %}</th></tr></thead>
+          <tbody>
+            {% for row in audit_rows %}
+            <tr>
+              <td class="small">{{ row.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+              <td>{% badge row.actor_type row.get_actor_type_display %}</td>
+              <td><code class="small">{{ row.action }}</code></td>
+              <td class="small muted">{{ row.entity_type|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><div class="empty-icon">{% icon 'history' 28 %}</div><p>{% translate "No activity recorded yet." %}</p></div>
+      {% endif %}
+    </section>
+  </div>
+</main>
+{% endblock %}

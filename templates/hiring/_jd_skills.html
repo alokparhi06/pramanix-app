@@ -1,0 +1,41 @@
+<div class="card" id="jd-skills">
+  <div class="card-head">
+    <h3>{% icon 'target' 18 %} {% translate "Skills" %}</h3>
+    <span class="xs subtle">{% blocktranslate count n=skills|length %}{{ n }} skill{% plural %}{{ n }} skills{% endblocktranslate %}</span>
+  </div>
+  {% if skill_error %}<div class="alert alert-danger small animate-in" style="margin-bottom:12px">{% icon 'alert-triangle' 16 %}<div>{{ skill_error }}</div></div>{% endif %}
+  {% if skills %}
+  <div class="hr-skill-list stagger">
+    {% for s in skills %}
+    <div class="hr-skill {% if s.importance == 'core' %}is-core{% endif %}">
+      <div class="row-between">
+        <span class="chip {% if s.importance == 'core' %}chip-core{% endif %}">{{ s.skill_name }}</span>
+        <div class="row" style="gap:4px">
+          <button type="button" class="btn btn-ghost btn-sm hr-imp-toggle" hx-post="{% url 'hiring:jd_skill_update' jd.pk s.pk %}"
+                  hx-vals='{"importance": "{% if s.importance == "core" %}nice{% else %}core{% endif %}"}'
+                  hx-target="#jd-skills" hx-swap="outerHTML" title="{% translate 'Toggle core / nice to have' %}">
+            {% if s.importance == 'core' %}{% icon 'star' 14 %} {% translate "Core" %}{% else %}{% translate "Nice to have" %}{% endif %}
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" hx-post="{% url 'hiring:jd_skill_delete' jd.pk s.pk %}" hx-target="#jd-skills" hx-swap="outerHTML"
+                  aria-label="{% blocktranslate with skill=s.skill_name %}Remove {{ skill }}{% endblocktranslate %}">{% icon 'x' 14 %}</button>
+        </div>
+      </div>
+      <form class="hr-skill-meta" hx-post="{% url 'hiring:jd_skill_update' jd.pk s.pk %}" hx-trigger="change" hx-target="#jd-skills" hx-swap="outerHTML">
+        <label class="xs subtle">{% translate "Weight" %} <input type="number" name="weight" value="{{ s.weight|floatformat:'-2' }}" step="0.5" min="0.1" max="10"></label>
+        <label class="xs subtle">{% translate "Expected yrs" %} <input type="number" name="expected_years" value="{% if s.expected_years is not None %}{{ s.expected_years|floatformat:'-1' }}{% endif %}" step="0.5" min="0" max="40" placeholder="–"></label>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty" style="padding:20px 8px"><div class="empty-icon" style="width:48px;height:48px">{% icon 'target' 22 %}</div>
+    <p class="small">{% translate "No skills yet. Add at least one to open the JD." %}</p></div>
+  {% endif %}
+  <form class="hr-skill-add" hx-post="{% url 'hiring:jd_skill_add' jd.pk %}" hx-target="#jd-skills" hx-swap="outerHTML">
+    <input type="text" name="name" list="skill-suggest-list" autocomplete="off" required maxlength="100"
+           placeholder="{% translate 'Add a skill…' %}" aria-label="{% translate 'Skill name' %}"
+           hx-get="{% url 'hiring:skill_suggest' %}" hx-trigger="input changed delay:200ms" hx-target="#skill-suggest-list" hx-swap="innerHTML">
+    <select name="importance" aria-label="{% translate 'Importance' %}">{% for v, label in importances %}<option value="{{ v }}">{% translate label %}</option>{% endfor %}</select>
+    <button class="btn btn-soft" type="submit">{% icon 'plus' 14 %} {% translate "Add" %}</button>
+  </form>
+</div>

@@ -1,0 +1,30 @@
+{% extends "layouts/auth.html" %}
+{% load static %}
+{% block title %}{% translate "Candidate sign in" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}">{% endblock %}
+{% block art_title %}{% translate "Your assessments, in one place." %}{% endblock %}
+{% block art_text %}{% translate "Sign in with the email address your invitation was sent to. We will email you a one-time code — no password needed." %}{% endblock %}
+{% block panel %}
+<div class="stack">
+  <div class="cand-auth-top row-between">
+    <span class="brand-mark is-product" aria-hidden="true"><img src="{% static 'img/pramanix-mark.png' %}" alt=""></span>
+    {% include "candidate/_lang_switch.html" %}
+  </div>
+  <div>
+    <h1 class="cand-auth-title">{% translate "Sign in to take your assessment" %}</h1>
+    <p class="muted">{% translate "Enter your email address. If you have an invitation, we will send you a 6-digit code." %}</p>
+  </div>
+  {% if error %}<div class="alert alert-danger" role="alert">{% icon 'alert-triangle' %} <div>{{ error }}</div></div>{% endif %}
+  <form method="post" class="stack" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% include "components/field.html" with field=form.email %}
+    <button class="btn btn-primary btn-lg btn-block" type="submit"><span class="spinner"></span> {% translate "Email me a code" %} {% icon 'arrow-right' 18 %}</button>
+  </form>
+  <div class="cand-trust stagger">
+    <div class="row">{% icon 'lock' 16 %} <span class="small muted">{% translate "Codes expire after 10 minutes and can be used once." %}</span></div>
+    <div class="row">{% icon 'globe' 16 %} <span class="small muted">{% translate "Choose any language from the menu at the top." %}</span></div>
+  </div>
+  <p class="xs subtle center">{% translate "Access is by invitation only. There is no public sign-up." %}</p>
+</div>
+{% endblock %}

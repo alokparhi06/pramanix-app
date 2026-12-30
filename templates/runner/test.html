@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ assessment.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/runner.css' %}"><style>:root{--brand: {{ brand_color }};}</style>{% endblock %}
+{% block body_class %}is-runner{% endblock %}
+{% block body %}
+<div class="runner" id="runner" aria-busy="true">
+  <header class="runner-top">
+    <div class="rt-org">
+      {% if logo_url %}<img src="{{ logo_url }}" alt="{{ org.org_name }}" class="rt-logo">{% else %}<span class="brand-mark" aria-hidden="true">{% icon 'shield-check' 18 %}</span>{% endif %}
+      <div class="rt-title"><strong>{{ assessment.title }}</strong><span class="xs subtle" data-progress-label></span></div>
+    </div>
+    <div class="rt-progress" aria-hidden="true"><span data-progress-bar></span></div>
+    <span class="save-state" data-save-state role="status" aria-live="polite"></span>
+    <div class="timer" data-timer role="timer" aria-live="off" aria-label="{% translate 'Time remaining' %}">{% icon 'clock' 16 %}<span data-timer-text>--:--</span></div>
+    <button class="btn btn-primary btn-sm" type="button" data-submit-open>{% icon 'send' 16 %} {% translate "Submit" %}</button>
+  </header>
+
+  <div class="runner-body" data-body>
+    <main class="q-area" id="q-area" tabindex="-1" aria-live="polite">
+      <div class="q-card q-skeleton"><div class="skeleton" style="width:30%"></div><div class="skeleton" style="height:60px;margin-top:16px"></div><div class="skeleton" style="height:48px;margin-top:16px"></div><div class="skeleton" style="height:48px;margin-top:10px"></div></div>
+    </main>
+    <aside class="q-side" data-side aria-label="{% translate 'Questions' %}">
+      <div class="card card-tight stack-sm">
+        <div class="row-between"><h3 class="h4" style="margin:0">{% translate "Questions" %}</h3><span class="xs subtle" data-answered-count></span></div>
+        <div class="palette" data-palette role="list"></div>
+        <ul class="pal-legend xs subtle" role="list">
+          <li><span class="pal-dot is-answered"></span>{% translate "Answered" %}</li>
+          <li><span class="pal-dot is-marked"></span>{% translate "Marked" %}</li>
+          <li><span class="pal-dot"></span>{% translate "Not answered" %}</li>
+        </ul>
+      </div>
+      <div class="card card-tight xs subtle stack-sm rt-monitor" data-monitor-panel>
+        <div class="row"><span class="live-dot" aria-hidden="true"></span><strong>{% translate "Monitoring on" %}</strong></div>
+        <span data-focus-label></span>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="runner-foot">
+    <button class="btn btn-ghost" type="button" data-prev>{% icon 'chevron-left' 18 %} {% translate "Previous" %}</button>
+    <div class="row">
+      <span class="q-timer" data-qtimer hidden>{% icon 'clock' 14 %} <span></span></span>
+      <button class="btn btn-soft" type="button" data-mark aria-pressed="false">{% icon 'flag' 16 %} <span>{% translate "Mark for review" %}</span></button>
+    </div>
+    <button class="btn btn-primary" type="button" data-next><span>{% translate "Next" %}</span> {% icon 'chevron-right' 18 %}</button>
+  </footer>
+</div>
+
+<div class="cam-preview" data-cam hidden><video playsinline muted autoplay></video></div>
+
+{# blockers: begin, fullscreen, camera, screen, replaced, submitting #}
+<div class="blocker" data-blocker role="dialog" aria-modal="true" aria-labelledby="blk-title">
+  <div class="card stack blk-card">
+    <div class="blk-icon" data-blk-icon aria-hidden="true">{% icon 'maximize' 28 %}</div>
+    <h2 id="blk-title" data-blk-title></h2>
+    <p class="muted" data-blk-text></p>
+    <div class="row" style="justify-content:center"><button class="btn btn-primary btn-lg" type="button" data-blk-btn></button></div>
+  </div>
+</div>
+
+<dialog class="modal" id="submit-modal" aria-labelledby="submit-title">
+  <div class="modal-body stack">
+    <h3 id="submit-title">{% translate "Submit your test?" %}</h3>
+    <p data-submit-summary></p>
+    <p class="small muted">{% translate "After you submit you cannot change your answers." %}</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-ghost" type="button" data-close-modal>{% translate "Keep working" %}</button>
+      <button class="btn btn-primary" type="button" data-submit-confirm><span class="spinner"></span> {% translate "Submit now" %}</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="rt-warning" data-warning role="alert" hidden></div>
+
+<template id="tpl-coding">
+  <section class="q-card code-problem" data-problem></section>
+  <section class="editor-wrap" data-editor-wrap>
+    <div class="editor-bar">
+      <label class="sr-only" for="code-lang">{% translate "Language" %}</label>
+      <select id="code-lang" class="select-sm" data-lang></select>
+      <span class="grow"></span>
+      <span class="xs subtle" data-draft-state></span>
+      <button class="btn btn-ghost btn-sm" type="button" data-reset title="{% translate 'Reset to starter code' %}">{% icon 'refresh' 14 %}</button>
+      <button class="btn btn-soft btn-sm" type="button" data-run>{% icon 'play' 14 %} <span>{% translate "Run" %}</span></button>
+      <button class="btn btn-primary btn-sm" type="button" data-code-submit>{% icon 'send' 14 %} <span>{% translate "Submit code" %}</span></button>
+    </div>
+    <div id="monaco" data-monaco><div class="editor-loading">{% translate "Loading editor…" %}</div></div>
+    <div class="code-results" data-results aria-live="polite">
+      <div class="row-between xs subtle"><span data-runs-left></span><span data-submits-left></span></div>
+      <div data-submission-state></div>
+      <div class="stack-sm" data-run-output></div>
+    </div>
+  </section>
+</template>
+
+{{ cfg|json_script:"runner-config" }}
+{% endblock %}
+{% block scripts %}
+{% if has_coding %}<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" defer></script>{% endif %}
+<script src="{% static 'js/runner-proctor.js' %}" defer></script>
+<script src="{% static 'js/runner.js' %}" defer></script>
+{% endblock %}

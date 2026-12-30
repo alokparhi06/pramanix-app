@@ -1,0 +1,19 @@
+# Single-server setup (pilot): Judge0 runs on the same VPS as the app, in its own Compose project.
+# Both projects join the external Docker network "pmx_judge0", so the app reaches Judge0 at
+# http://judge0:2358 without exposing port 2358 to the internet.
+#
+#   docker network create pmx_judge0          # once
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.judge0-link.yml --env-file deploy/.env up -d
+#
+# When Judge0 moves to its own VPS, drop this file and set JUDGE0_URL to that server's private address.
+services:
+  web:
+    networks: [default, pmx_judge0]
+  worker:
+    networks: [default, pmx_judge0]
+  beat:
+    networks: [default, pmx_judge0]
+
+networks:
+  pmx_judge0:
+    external: true

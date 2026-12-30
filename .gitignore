@@ -1,0 +1,12 @@
+.venv/
+.devdb/
+.env
+media/
+staticfiles/
+__pycache__/
+*.pyc
+*.mo
+db/generated/
+db/sql/*.local.sql
+.env.local-postgres
+.env.devcluster

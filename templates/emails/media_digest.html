@@ -1,0 +1,6 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p>{% blocktranslate %}Hi {{ name }},{% endblocktranslate %}</p>
+<p>{% blocktranslate count n=count %}In the last 7 days, proctoring media (webcam snapshots and reference photos) of {{ n }} test attempt was deleted because it was older than {{ days }} days.{% plural %}In the last 7 days, proctoring media (webcam snapshots and reference photos) of {{ n }} test attempts was deleted because it was older than {{ days }} days.{% endblocktranslate %}</p>
+<p style="color:#7b8199;font-size:13px">{% translate "Scores, integrity results and event logs are kept. You can change the media retention period in Settings, Proctoring." %}</p>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "layouts/candidate.html" %}
+{% load static %}
+{% block title %}{{ assessment.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/candidate.css' %}"><link rel="stylesheet" href="{% static 'css/runner.css' %}"><style>:root{--brand: {{ org.brand_color }};}</style>{% endblock %}
+{% block content %}
+<section class="land-hero animate-in">
+  <div class="land-org">
+    {% if logo_url %}<img class="land-logo" src="{{ logo_url }}" alt="{{ org.org_name }}">{% else %}<span class="cand-org-mark" aria-hidden="true">{{ org.org_name|initials }}</span>{% endif %}
+    <div><p class="cand-eyebrow">{{ org.org_name }}</p><h1 lang="{{ content_lang }}" dir="{{ content_dir }}">{{ assessment.title }}</h1>{% if role_title %}<p class="muted">{{ role_title }}</p>{% endif %}</div>
+  </div>
+  <dl class="land-facts stagger">
+    <div><dt>{% icon 'clock' 18 %} {% translate "Duration" %}</dt><dd>{% blocktranslate with d=assessment.duration_min %}{{ d }} minutes{% endblocktranslate %}</dd></div>
+    <div><dt>{% icon 'file-text' 18 %} {% translate "Questions" %}</dt><dd>{{ question_count }}{% if coding_count %} <span class="subtle small">({% blocktranslate count n=coding_count %}{{ n }} coding{% plural %}{{ n }} coding{% endblocktranslate %})</span>{% endif %}</dd></div>
+    <div><dt>{% icon 'history' 18 %} {% translate "Link closes" %}</dt><dd><time datetime="{{ inv.expires_at.isoformat }}" data-countdown data-expired-label="{% translate 'Closed' %}">{{ inv.expires_at|timeuntil }}</time></dd></div>
+  </dl>
+</section>
+
+{% if state == "expired" or state == "superseded" %}
+<div class="card empty cand-narrow animate-in">
+  <div class="empty-icon">{% icon 'clock' 28 %}</div>
+  <h2>{% if state == "expired" %}{% translate "This invitation has expired" %}{% else %}{% translate "This link was replaced" %}{% endif %}</h2>
+  <p class="muted">{% if state == "expired" %}{% translate "The time to start this assessment has passed." %}{% else %}{% translate "The organisation sent you a newer link. Please use the latest invitation email." %}{% endif %}</p>
+  {% if hr_contact %}<a class="btn btn-soft" href="mailto:{{ hr_contact }}">{% icon 'mail' 16 %} {% blocktranslate %}Contact {{ hr_contact }}{% endblocktranslate %}</a>{% endif %}
+</div>
+{% elif state == "in_progress" %}
+<div class="card stack cand-narrow animate-in center">
+  <h2>{% translate "Your test is in progress" %}</h2>
+  <p class="muted">{% translate "Your answers are saved. The timer has kept running while you were away." %}</p>
+  <div><a class="btn btn-primary btn-lg" href="test/">{% icon 'play' 18 %} {% translate "Resume test" %}</a></div>
+</div>
+{% else %}
+<div class="land-grid">
+  <section class="card stack" aria-labelledby="rules-h">
+    <h2 id="rules-h">{% translate "Before you start" %}</h2>
+    <ul class="land-rules stagger" role="list">
+      {% for r in rules %}<li>{% icon r.icon 18 %}<span>{{ r.text }}</span></li>{% endfor %}
+    </ul>
+    {% if inv.message %}<blockquote class="land-note">{{ inv.message|linebreaksbr }}</blockquote>{% endif %}
+  </section>
+  <section class="card stack" aria-labelledby="consent-h">
+    <h2 id="consent-h">{% translate "Consent" %}</h2>
+    {% if state == "declined" %}<div class="alert alert-warning">{% icon 'info' %} <div>{% translate "You declined monitoring earlier, so the test did not start. You can review and accept below if you change your mind." %}</div></div>{% endif %}
+    <details class="land-captures" {% if proctored %}open{% endif %}>
+      <summary>{% translate "What is captured, why, who sees it and for how long" %}</summary>
+      <ul role="list">{% for c in captures %}<li><strong>{{ c.title }}</strong> — {{ c.what }} <span class="subtle">{{ c.why }} {{ c.who }} {{ c.retention }}</span></li>{% endfor %}</ul>
+    </details>
+    <form method="post" action="start/" class="stack" data-consent-form>
+      {% csrf_token %}
+      <label class="check land-consent"><input type="checkbox" name="consent" value="1" data-consent-box required>
+        <span>{% blocktranslate with org=org.org_name %}I understand the rules above and agree that {{ org }} may record the monitoring data described for this assessment.{% endblocktranslate %}</span></label>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" data-start-btn disabled>
+        <span class="spinner"></span>{% if proctored %}{% translate "Continue to system check" %}{% else %}{% translate "Start test" %}{% endif %} {% icon 'arrow-right' 18 %}</button>
+      <p class="xs subtle center">{% translate "The timer starts when you begin. Use a desktop browser with a stable connection." %}</p>
+    </form>
+    <p class="xs subtle cand-mobile-note">{% icon 'monitor' 14 %} {% translate "This test is designed for a desktop or laptop computer." %}</p>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/candidate.js' %}" defer></script>{% endblock %}

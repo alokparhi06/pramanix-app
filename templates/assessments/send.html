@@ -1,0 +1,82 @@
+{% extends "assessments/_base.html" %}{% load assess_ui %}
+{% block title %}{% translate "Send assessment" %}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:list' %}">{% translate "Assessments" %}</a> {% icon 'chevron-right' 12 %}
+  <a href="{% url 'assessments:review' a.pk %}">{{ a.title|truncatechars:50 }}</a> {% icon 'chevron-right' 12 %} {% translate "Send" %}</div>
+<div class="page-head">
+  <div><h1>{% translate "Send assessment" %}</h1>
+    <p>{% blocktranslate with t=a.title d=a.duration_min n=a.question_count %}{{ t }} · {{ d }} minutes · {{ n }} questions{% endblocktranslate %}</p></div>
+  <div class="stepper">
+    <div class="step is-done"><span class="step-dot">{% icon 'check' 14 %}</span> {% translate "Review" %}</div><span class="step-line"></span>
+    <div class="step {% if sent %}is-done{% else %}is-current{% endif %}"><span class="step-dot">{% if sent %}{% icon 'check' 14 %}{% else %}4{% endif %}</span> {% translate "Send" %}</div>
+  </div>
+</div>
+
+{% for e in errors %}<div class="alert alert-danger animate-in" style="margin-bottom:10px">{% icon 'alert-triangle' %} <span>{{ e }}</span></div>{% endfor %}
+
+{% if sent %}
+<div class="stack stagger" style="margin-bottom:24px">
+  {% for s in sent %}
+  <div class="card sent-card">
+    <div class="row-between">
+      <div class="row"><span class="avatar">{{ s.oc.name|initials }}</span><div><div class="bold">{{ s.oc.name }}</div><div class="xs subtle">{{ s.oc.email }} · {% if s.inv.email_sent %}{% translate "email sent" %}{% else %}{% translate "email not sent — share the link" %}{% endif %}</div></div></div>
+      <span class="countdown" data-expires="{{ s.inv.expires_at|date:'c' }}">{{ s.inv.expires_at|timeuntil }}</span>
+    </div>
+    <div class="new-link"><input type="text" readonly value="{{ s.link }}" aria-label="{% translate 'Candidate link' %}">
+      <button class="btn btn-sm" type="button" data-copy="{{ s.link }}" data-copy-msg="{% translate 'Link copied' %}">{% icon 'copy' 14 %} {% translate "Copy link" %}</button></div>
+  </div>
+  {% endfor %}
+  <div class="row"><a class="btn btn-primary" href="{% url 'assessments:review' a.pk %}#invitations">{% icon 'arrow-right' 16 %} {% translate "View invitations" %}</a></div>
+</div>
+{% endif %}
+
+<form method="post" novalidate>{% csrf_token %}
+  <div class="split">
+    <section class="card">
+      <div class="card-head"><div><h3>{% translate "Candidates" %}</h3>
+        <p class="xs subtle" style="margin:4px 0 0">{% if fixed %}{% translate "This assessment was made for this person." %}{% else %}{% translate "Templates can go to any of your candidates. Each send is a separate invitation and result." %}{% endif %}</p></div>
+        {% if not fixed %}<button class="btn btn-ghost btn-sm" type="button" data-select-all>{% icon 'check' 14 %} {% translate "Select all" %}</button>{% endif %}</div>
+      {% if not fixed %}
+      <div class="row" style="margin-bottom:10px">
+        <input type="search" name="q" value="{{ q }}" placeholder="{% translate 'Filter by name or email…' %}" aria-label="{% translate 'Filter candidates' %}" class="grow" style="width:auto">
+        <button class="btn btn-sm" type="submit" formmethod="get" formnovalidate>{% icon 'search' 14 %}</button>
+      </div>
+      {% endif %}
+      <div class="pick-list">
+        {% for oc in recipients %}
+        {% with is_open=oc.pk|in_set:open_ids %}
+        <label class="pick{% if is_open %} is-disabled{% endif %}">
+          <input type="checkbox" class="check" name="candidates" value="{{ oc.pk }}" {% if fixed and not is_open %}checked{% elif oc.pk|stringformat:"s" in selected %}checked{% endif %} {% if is_open %}disabled{% endif %}>
+          <span class="avatar" style="width:32px;height:32px;font-size:.72rem">{{ oc.name|initials }}</span>
+          <span class="grow"><span class="bold small">{{ oc.name }}</span><span class="xs subtle" style="display:block">{{ oc.email }}{% if oc.current_title %} · {{ oc.current_title }}{% endif %}</span></span>
+          {% if is_open %}<span class="badge badge-warning">{% translate "Open link" %}</span>{% endif %}
+        </label>
+        {% endwith %}
+        {% empty %}
+        <div class="empty"><div class="empty-icon">{% icon 'users' 24 %}</div><p class="small">{% translate "No candidates found." %}</p></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="stack">
+      <section class="card">
+        <div class="field"><span class="label">{{ form.validity_hours.label }}</span>
+          <div class="validity-chips" role="radiogroup">
+            {% for h, lbl in validity_choices %}<label><input type="radio" name="validity_hours" value="{{ h }}" {% if form.validity_hours.value|stringformat:"s" == h|stringformat:"s" %}checked{% endif %}><span>{{ lbl }}</span></label>{% endfor %}
+          </div>{{ form.validity_hours.errors }}
+          <span class="help">{% translate "24 hours to 14 days. A reminder goes out 24 hours before expiry if not started." %}</span></div>
+        <div style="margin-top:14px">{% include "components/field.html" with field=form.message %}</div>
+      </section>
+      <section class="card card-tight">
+        <div class="xs bold subtle" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">{% translate "The email includes" %}</div>
+        <ul class="consent-list" style="margin:0">
+          <li>{% blocktranslate with org=org.display_name|default:TENANT.name %}Your branding ({{ org }}){% endblocktranslate %}</li>
+          <li>{% translate "Role, duration and deadline" %}</li>
+          <li>{% translate "A personal, single-use link" %}</li>
+        </ul>
+      </section>
+      <button class="btn btn-primary btn-lg btn-block" type="submit"><span class="spinner"></span>{% icon 'send' 18 %} {% translate "Send invitation" %}</button>
+    </aside>
+  </div>
+</form>
+{% endblock %}

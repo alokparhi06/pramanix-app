@@ -1,0 +1,36 @@
+{# S45 proctoring profile. context: pform, locked (bool) #}
+<fieldset {% if locked %}disabled{% endif %} style="border:0;padding:0;margin:0">
+  <div class="layer">
+    <label class="switch">{{ pform.layer1_enabled }} <span class="bold">{% icon 'lock' 16 %} {{ pform.layer1_enabled.label }}</span></label>
+    <div class="layer-body">
+      <div class="field"><label for="{{ pform.max_focus_events.id_for_label }}" class="small">{{ pform.max_focus_events.label }}</label>{{ pform.max_focus_events }}{{ pform.max_focus_events.errors }}</div>
+      <label class="switch small">{{ pform.block_copy_paste }} <span>{{ pform.block_copy_paste.label }}</span></label>
+      <label class="switch small">{{ pform.detect_second_monitor }} <span>{{ pform.detect_second_monitor.label }}</span></label>
+    </div>
+  </div>
+  <div class="layer">
+    <label class="switch">{{ pform.layer2_enabled }} <span class="bold">{% icon 'camera' 16 %} {{ pform.layer2_enabled.label }}</span></label>
+    <div class="layer-body">
+      <div class="field"><label for="{{ pform.snapshot_interval_sec.id_for_label }}" class="small">{{ pform.snapshot_interval_sec.label }}</label>{{ pform.snapshot_interval_sec }}{{ pform.snapshot_interval_sec.errors }}</div>
+      <label class="switch small">{{ pform.face_detection }} <span>{{ pform.face_detection.label }}</span></label>
+      <label class="switch small">{{ pform.mic_check }} <span>{{ pform.mic_check.label }}</span></label>
+    </div>
+  </div>
+  <div class="layer">
+    <label class="switch">{{ pform.layer3_enabled }} <span class="bold">{% icon 'monitor' 16 %} {{ pform.layer3_enabled.label }}</span></label>
+    <div class="layer-body"><p class="xs subtle" style="margin:0">{% translate "The candidate shares their entire screen; stopping the share pauses the test." %}</p></div>
+  </div>
+  <div class="layer">
+    <label class="switch">{{ pform.layer4_enabled }} <span class="bold">{% icon 'target' 16 %} {{ pform.layer4_enabled.label }}</span></label>
+    <div class="layer-body">
+      <label class="switch small">{{ pform.shuffle }} <span>{{ pform.shuffle.label }}</span></label>
+      <label class="switch small">{{ pform.per_question_timer }} <span>{{ pform.per_question_timer.label }}</span></label>
+      <label class="switch small">{{ pform.no_back_navigation }} <span>{{ pform.no_back_navigation.label }}</span></label>
+    </div>
+  </div>
+</fieldset>
+<div style="margin-top:14px">
+  <div class="xs bold subtle" style="text-transform:uppercase;letter-spacing:.06em">{% translate "The candidate's consent screen will list" %}</div>
+  <ul class="consent-list" data-consent-list></ul>
+</div>
+{{ pform.non_field_errors }}

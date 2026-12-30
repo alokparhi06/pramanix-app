@@ -1,0 +1,7 @@
+{% if existing %}
+<div class="alert alert-warning small animate-in" style="margin-top:8px">{% icon 'info' 16 %}
+  <div>{% if visible %}{% blocktranslate with name=existing.name %}{{ name }} is already in your organisation. Their existing record and resume will be reused.{% endblocktranslate %}
+    <a href="{% url 'hiring:candidate_detail' existing.pk %}" target="_blank" rel="noopener">{% translate "View profile" %}</a>
+  {% else %}{% translate "This person is already in your organisation. Their existing record will be reused." %}{% endif %}</div>
+</div>
+{% endif %}

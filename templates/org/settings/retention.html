@@ -1,0 +1,20 @@
+{% extends "org/settings/base.html" %}
+{% block section %}
+<form method="post" novalidate>{% csrf_token %}
+  <div class="card settings-card stack">
+    <div class="card-head"><h3>{% translate "Data retention" %}</h3>{% icon 'database' 18 %}</div>
+    <p class="section-intro">{% translate "A nightly job anonymises candidates whose last activity is older than this period and deletes their resume files. Scores stay, without personal details." %}</p>
+    <div class="grid grid-2" style="align-items:start">
+      <div class="field{% if form.retention_days.errors %} has-error{% endif %}">
+        <label for="{{ form.retention_days.id_for_label }}">{{ form.retention_days.label }}</label>
+        <input type="number" name="retention_days" id="{{ form.retention_days.id_for_label }}" min="30" max="730" value="{{ form.retention_days.value }}"
+               hx-get="{% url 'org:retention_preview' %}" hx-trigger="input changed delay:400ms" hx-target="#retention-due" hx-swap="innerHTML">
+        <span class="help">{{ form.retention_days.help_text }}</span>
+        {{ form.retention_days.errors }}
+      </div>
+      <div id="retention-due">{% include "org/settings/_retention_due.html" %}</div>
+    </div>
+  </div>
+  <div class="settings-foot"><button class="btn btn-primary" type="submit">{% icon 'check' 16 %} {% translate "Save retention" %}</button></div>
+</form>
+{% endblock %}
