@@ -1,4 +1,4 @@
-"""Opt-in smoke test. From repo root: python -m tests.check_hidrive (or PYTHONPATH=. python tests/check_hidrive.py).
+"""Opt-in smoke test. From repo root: PYTHONPATH=. python -P tests/check_hidrive.py.
 Uses a private temporary namespace and no database. Never pass passwords on the command line.
 """
 import getpass
@@ -28,6 +28,24 @@ def main():
         return 1
     if not sys.stdin.isatty():
         raise RuntimeError("Interactive terminal required")
+    from urllib.parse import quote
+    from uuid import UUID
+
+    import requests
+
+    def clean_empty_tree(dav, root):
+        # Never follow redirects with credentials. WebDAV collections need a final slash.
+        for suffix in ("/Clients/pmx-dummy-a", "/Clients/pmx-dummy-b", "/Clients", ""):
+            folder = root + suffix
+            entries = dav._list(folder, "1")
+            if entries == [(folder, True)]:
+                response = requests.delete(
+                    dav.base + quote(folder, safe="/") + "/", auth=dav.auth,
+                    allow_redirects=False, timeout=(5, 60),
+                )
+                check(response.status_code in {200, 204, 404}, "empty collection removed")
+        check(not dav._list(root, "0"), "temporary folder removed")
+
     namespace = "Pramanix-Test-" + uuid4().hex
     print("Temporary folder", namespace)
     settings.STORAGE_NAMESPACE = namespace
@@ -40,6 +58,9 @@ def main():
 
         a, b = client("dummy-a"), client("dummy-b")
         dav = a._dav()
+        if len(sys.argv) == 3 and sys.argv[1] == "--clean-empty":
+            clean_empty_tree(dav, "Pramanix-Test-" + UUID(sys.argv[2]).hex)
+            return 0
         if dav._list(namespace, "0"):
             raise RuntimeError("Existing test namespace")
         key = "same file.txt"
@@ -64,11 +85,7 @@ def main():
             for obj in (a, b):
                 if obj.exists(key):
                     obj.delete(key)
-            for folder in (a._dav().folder, b._dav().folder, namespace + "/Clients", namespace):
-                entries = dav._list(folder, "1")
-                if entries == [(folder, True)]:
-                    dav._request("DELETE", folder, {200, 204, 404})
-            check(not dav._list(namespace, "0"), "temporary folder removed")
+            clean_empty_tree(dav, namespace)
     return 0
 
 
